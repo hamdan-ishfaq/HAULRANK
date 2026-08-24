@@ -19,8 +19,11 @@ class ExplainView(APIView):
         if not run.results.exists():
             return Response({"detail": "No results to explain"}, status=400)
 
+        load_id_raw = request.data.get("load_id") or request.query_params.get("load_id")
+        load_id = int(load_id_raw) if load_id_raw is not None else None
+
         try:
-            rows = explain_top_n(run, n=3)
+            rows = explain_top_n(run, n=3, load_id=load_id)
         except RuntimeError as e:
             return Response({"detail": str(e)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
         except Exception:

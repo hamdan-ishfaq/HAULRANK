@@ -139,7 +139,7 @@ export const api = {
   trucks: () => req<Truck[]>("/api/trucks/"),
   rank: (truckId: number) =>
     req<RankResponse>(`/api/rank/?truck_id=${truckId}`, { method: "POST" }),
-  explain: (scoreRunId: number) =>
+  explain: (scoreRunId: number, loadId?: number) =>
     req<{
       score_run_id: number;
       explanations: {
@@ -148,7 +148,10 @@ export const api = {
         overall: number;
         explanation_text: string;
       }[];
-    }>(`/api/rank/${scoreRunId}/explain/`, { method: "POST" }),
+    }>(`/api/rank/${scoreRunId}/explain/`, {
+      method: "POST",
+      body: loadId != null ? JSON.stringify({ load_id: loadId }) : undefined,
+    }),
   copilot: (truckId: number, message: string) =>
     req<{
       filters: Record<string, unknown>;

@@ -28,8 +28,13 @@ def grounded_fallback(payload: dict) -> str:
     )
 
 
-def explain_top_n(score_run: ScoreRun, n: int = 3) -> list[ScoreBreakdown]:
-    rows = list(score_run.results.select_related("load").order_by("rank")[:n])
+def explain_top_n(score_run: ScoreRun, n: int = 3, load_id: int | None = None) -> list[ScoreBreakdown]:
+    qs = score_run.results.select_related("load")
+    if load_id is not None:
+        qs = qs.filter(load_id=load_id)
+    else:
+        qs = qs.order_by("rank")[:n]
+    rows = list(qs)
     for row in rows:
         if row.explanation_text:
             continue

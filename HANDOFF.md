@@ -1,16 +1,16 @@
 # HaulRank — Complete Handoff
 
-**Status:** Feature-complete, **publicly deployed**, and **system-verified**.  
-**Owner / author:** Muhammad Hamdan Ishfaq (`hamdan-ishfaq@users.noreply.github.com`)  
+**Status:** Feature-complete · publicly deployed · combat-verified  
+**Author:** Muhammad Hamdan Ishfaq (`hamdan-ishfaq@users.noreply.github.com`)  
 **Repo:** https://github.com/hamdan-ishfaq/HAULRANK  
-**Tip (as of this handoff):** `e19a134` on `main` / `develop`  
-**Verified:** 2026-07-12 — live system E2E **133 passed / 0 failed**
+**Tip:** `2446796` on `main` (and `develop`)  
+**Last live verify:** 2026-07-14 — **PUNISH E2E 183 passed / 0 failed**
 
 ---
 
-## 0. One-page summary
+## 0. Receiver snapshot (read this first)
 
-HaulRank is a Spotter AI–aligned capstone: transparent load scoring and dispatch ranking for small carriers. Scores are **deterministic pure Python**. The LLM only **parses intent** or **narrates stored numbers**. Continuous compliance (Sentinel-echo) **revokes eligibility** on rules — it never auto-dispatches.
+HaulRank is a Spotter AI–aligned capstone: transparent load scoring and dispatch ranking for small carriers.
 
 | Surface | URL |
 |---------|-----|
@@ -21,13 +21,27 @@ HaulRank is a Spotter AI–aligned capstone: transparent load scoring and dispat
 
 **Infra (free tier):** Neon Postgres · Upstash Redis · Render (Docker API) · Vercel (Vite UI)
 
-**Single health command:**
+**Invariants (non-negotiable):**
+
+1. Scoring is **deterministic pure Python** — no LLM in the score path.
+2. The LLM only **parses intent**, **calls tools**, or **narrates stored numbers**.
+3. Continuous compliance (Sentinel-echo) **revokes eligibility** — never auto-dispatches.
+4. The load board is **synthetic** (seeded) — no fake live DAT/TMS.
+
+**Prove the live system in one shot** (warm Render first; free tier sleeps ~15 min):
 
 ```bash
-python3 scripts/e2e_punish.py https://haulrank-pdmh.onrender.com https://haulrank.vercel.app
+curl -sS https://haulrank-pdmh.onrender.com/api/health/
+# expect: {"status":"ok","service":"haulrank-api","features":[...]}
+
+python3 scripts/e2e_punish.py \
+  https://haulrank-pdmh.onrender.com \
+  https://haulrank.vercel.app
+# expect: PASSED 183  FAILED 0
+#         PUNISH E2E: ALL PASSED — live system is combat-ready
 ```
 
-Warm the API first after idle (`curl …/api/health/`) — Render free sleeps ~15 min.
+Aliases: `scripts/e2e.py`, `make e2e-live`, `make e2e-punish`.
 
 ---
 
@@ -35,23 +49,24 @@ Warm the API first after idle (`curl …/api/health/`) — Render free sleeps ~1
 
 ### Product thesis
 
-At FFC the author traced how a fertilizer order becomes truck movement, allocation, and billing — real freight, real audit trail. HaulRank applies that document-flow discipline to load ranking: every score is reproducible, every assignment has a state, and AI never invents the number.
+At FFC the author traced how a fertilizer order becomes truck movement, allocation, and billing — real freight, real audit trail. HaulRank applies that discipline to load ranking: every score is reproducible, every assignment has a state, and AI never invents the number.
 
 ### Scope shipped
 
 | Layer | What shipped |
 |-------|----------------|
 | **MVP** | JWT auth, fleet CRUD, synthetic load board, deterministic rank + Redis cache, grounded top-3 explain, assignment state machine + history |
-| **Tier 2** | Backhaul trip-chain (net `$/hr`), NL copilot → same engine, weather risk (Open-Meteo; optional `WEATHER_DEMO`) |
-| **Tier 3** | Fleet Hungarian + OR-Tools CP-SAT MIP, continuous compliance (Sentinel-echo), rate z-scores, analytics; copilot tool-calling over rank/optimize |
-| **Ops / harden** | Adversarial-audit remediation, request tracing, opaque 500s, brutal live E2E, free-tier deploy |
+| **Tier 2** | Backhaul trip-chain (net `$/hr`), NL copilot → same ranking engine, weather risk (Open-Meteo; optional `WEATHER_DEMO`) |
+| **Tier 3** | Fleet Hungarian + OR-Tools CP-SAT MIP, continuous compliance (Sentinel-echo), rate z-scores, analytics; copilot tool-calling (`rank_loads` / `optimize_fleet`) |
+| **Ops** | Adversarial-audit remediations, request tracing, opaque 500s, PUNISH live E2E, free-tier deploy |
 
-### Hard product invariants
+### HR extensions (on tip `2446796`)
 
-1. **Scoring is deterministic** — no LLM in the score path (`apps/scoring/engine.py`).
-2. **LLM is grounded** — explain narrates stored breakdowns; copilot uses tool-calling (`rank_loads` / `optimize_fleet`) or filter→engine→narrate; invented load IDs are rejected / templated away.
-3. **Compliance is monitoring, not autonomy** — poll updates state; gates eligibility only; never auto-accepts or moves freight.
-4. **Load board is synthetic** — seeded openly; no fake live DAT/TMS.
+| ID | What | Evidence |
+|----|------|----------|
+| **HR-1** | OR-Tools CP-SAT MIP + Hungarian baseline; rich optimize response | [docs/FLEET_MIP.md](docs/FLEET_MIP.md) · live PUNISH §10 |
+| **HR-2** | Brownfield locks (`seed_demo --brownfield`); solvers fix locked pairs | `apps/fleet_opt/locks.py` |
+| **HR-3** | Copilot OpenRouter tools loop over rank/optimize | `apps/copilot/tools.py` · live PUNISH §9 |
 
 ---
 
@@ -60,18 +75,19 @@ At FFC the author traced how a fertilizer order becomes truck movement, allocati
 | Piece | Service | Notes |
 |-------|---------|--------|
 | Postgres | Neon | Pooled `DATABASE_URL` |
-| Redis | Upstash | `rediss://` URL; rank cache |
+| Redis | Upstash | `rediss://`; rank cache |
 | API | Render Web Service | Root `backend/`, Docker, free |
 | UI | Vercel | Root `frontend/`, `VITE_API_BASE` → API |
 
-### Production settings (must stay true)
+### Production must-stays
 
 - `DJANGO_SETTINGS_MODULE=config.settings.production` (forces `DEBUG=False`)
 - `DJANGO_DEBUG=0`
-- `CORS_ALLOWED_ORIGINS=https://haulrank.vercel.app` (exact origin)
-- Start command includes migrate + seed + gunicorn `--timeout 60 --workers 2`
+- `CORS_ALLOWED_ORIGINS=https://haulrank.vercel.app` (exact origin, no trailing slash)
+- Start: migrate → `seed_demo` → gunicorn `--timeout 60 --workers 2`
+- Image includes `ortools` (MIP)
 
-See [docs/DEPLOY.md](docs/DEPLOY.md).
+Full guide: [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ### Health contract
 
@@ -83,9 +99,11 @@ See [docs/DEPLOY.md](docs/DEPLOY.md).
 }
 ```
 
+`HEAD`/`GET /` returning 404 on Render is normal (platform probes `/`; app lives under `/api/…`).
+
 ### Cold starts
 
-Render free sleeps after ~15 minutes idle. First request can take 30–60s. Always warm `/api/health/` before a demo or recruiter click.
+Render free sleeps after ~15 minutes idle. First request can take 30–60s. **Always warm** `/api/health/` before a demo or recruiter click.
 
 ---
 
@@ -95,30 +113,31 @@ Render free sleeps after ~15 minutes idle. First request can take 30–60s. Alwa
 
 | Criterion | Status | Evidence |
 |-----------|--------|----------|
-| 50–100 loads, 3–5 trucks with distinct HOS/market profiles | **Met** | Seed: 5 trucks, ~56+ loads + dedicated Dallas↔Houston backhaul pair |
-| `/api/rank/` ranked, cached, factor-scored; cached repeat fast | **Met** | Live E2E cached ~600ms (cold network); same `score_run_id` |
-| HOS-infeasible loads excluded (not just penalized) | **Met** | Unit + E2E on Austin (4h HOS) truck |
-| Top-3 LLM explain grounded in score breakdown | **Met** | Live E2E; fallback narration if OpenRouter times out |
-| Assignment chain + audit trail | **Met** | offered→accepted→dispatched→delivered; illegal skip 400 |
-| Live deployed URL, free infra | **Met** | Vercel + Render URLs above |
+| 50–100 loads, 3–5 trucks with distinct HOS/market profiles | **Met** | Seed: 5 trucks, ~56+ loads + Dallas↔Houston backhaul pair |
+| `/api/rank/` ranked, cached, factor-scored; cached repeat fast | **Met** | Live E2E; same `score_run_id` on cache hit |
+| HOS-infeasible loads excluded (not just penalized) | **Met** | Unit + E2E on Austin (4h HOS) |
+| Top-3 LLM explain grounded in score breakdown | **Met** | Live E2E; deterministic fallback if OpenRouter times out |
+| Assignment chain + audit trail | **Met** | offered→accepted→dispatched→delivered; illegal skip → 400 |
+| Live URL on free infra | **Met** | Vercel + Render above |
 | README FFC → HaulRank framing | **Met** | `README.md` |
 
 ### Tier 2
 
 | Criterion | Status | Evidence |
 |-----------|--------|----------|
-| Backhaul pair beats best single on ≥1 seeded scenario | **Met** | Metric: net `$/hr`; API returns `best_pair` only when `beats_best_single` |
-| Copilot ≥3 NL styles; never invents loads/numbers | **Met** | Live E2E adversarial prompts; `load_id ∈ allowed_load_ids` |
+| Backhaul pair beats best single on ≥1 seeded scenario | **Met** | Metric: net `$/hr`; `best_pair` only when `beats_best_single` |
+| Copilot ≥3 NL styles; never invents loads/numbers | **Met** | Adversarial prompts; `load_id ∈ allowed_load_ids` |
 | ≥1 load weather-risk with real/mocked reason | **Met** | Open-Meteo when severe; `WEATHER_DEMO=1` forces chip |
 
-### Tier 3
+### Tier 3 + HR
 
 | Feature | Why | Status |
 |---------|-----|--------|
-| Fleet optimize | One load per truck; Hungarian baseline + CP-SAT MIP; brownfield locks | Unit + E2E · [docs/FLEET_MIP.md](docs/FLEET_MIP.md) |
-| Continuous compliance | Polled `clear\|watch\|restricted\|suspended`; eligibility only | Live §12 E2E + `docs/COMPLIANCE.md` |
+| Fleet optimize | One-to-one truck↔load; Hungarian + CP-SAT MIP; optional locks | Unit + live PUNISH · [docs/FLEET_MIP.md](docs/FLEET_MIP.md) |
+| Continuous compliance | Polled `clear\|watch\|restricted\|suspended`; eligibility only | Live PUNISH · [docs/COMPLIANCE.md](docs/COMPLIANCE.md) |
 | Rate benchmark | Z-score vs seeded lane history | Unit + rank field |
 | Analytics summary | Post-dispatch KPIs without charting deps | Live E2E |
+| Copilot tools | `rank_loads` / `optimize_fleet` via OpenRouter tools loop | Live PUNISH §9 |
 
 ### Security / reliability gates (post-audit)
 
@@ -127,12 +146,14 @@ Render free sleeps after ~15 minutes idle. First request can take 30–60s. Alwa
 | Opaque JSON 500s when `DEBUG=False` | Met |
 | Rank cache fingerprints scored fields (+ compliance state) | Met |
 | Loads read-only for non-staff | Met |
-| One active assignment per load (+ race-tested) | Met (8/8 concurrent trials) |
+| One active assignment per load (+ race-tested) | Met (**10/10** concurrent trials in PUNISH) |
 | Auth throttle | Met (`auth` 10/min) |
 | Redis soft-fail | Met |
 | Assignment HOS/equipment + compliance gates | Met |
 | Request IDs (`X-Request-ID`) | Met on live |
-| System E2E single entry | Met — `scripts/e2e.py` |
+| MIP + Hungarian + `constraints_summary` | Met — live PUNISH §10 |
+| Copilot `optimize_fleet` tool path | Met — live PUNISH §9 |
+| Canonical post-deploy E2E | Met — `scripts/e2e_punish.py` (**183/0**, 2026-07-14) |
 
 ---
 
@@ -149,8 +170,8 @@ API (Render / Gunicorn)
   ┌────┼──────────────────────────────┐
   ▼    ▼              ▼               ▼
 Neon  Upstash      OpenRouter      Open-Meteo
-Postgres Redis     (explain/       (weather;
-                   copilot)         optional EIA diesel)
+Postgres Redis     (explain /      (weather;
+                   copilot tools)   optional EIA diesel)
        │
   Pure Python engines (no LLM):
     scoring · backhaul · fleet_opt · rates · reliability · compliance
@@ -160,7 +181,7 @@ Postgres Redis     (explain/       (weather;
 
 | App | Role |
 |-----|------|
-| `accounts` | Register + JWT |
+| `accounts` | Register + JWT (throttled token) |
 | `fleet` | Carrier / Truck / Driver (+ reliability + compliance fields) |
 | `loads` | Synthetic board (staff write; demo read) |
 | `scoring` | Rank API, cache, score runs / breakdowns |
@@ -183,19 +204,25 @@ Postgres Redis     (explain/       (weather;
 | `components/AssignmentBoard.tsx` | Offer → deliver board |
 | `api/client.ts` | Typed fetch client |
 
-### Key pure-engine paths
+### Key engine / ops paths
 
 | Concern | Path |
 |---------|------|
 | Score formula | `backend/apps/scoring/engine.py` · [docs/scoring-formula.md](docs/scoring-formula.md) |
 | Rank API | `backend/apps/scoring/views.py` |
 | Backhaul | `backend/apps/backhaul/engine.py` |
-| Fleet opt | `backend/apps/fleet_opt/engine.py` |
+| Fleet utility matrix | `backend/apps/fleet_opt/types.py` |
+| Fleet Hungarian | `backend/apps/fleet_opt/engine.py` |
+| Fleet CP-SAT MIP | `backend/apps/fleet_opt/mip_engine.py` · [docs/FLEET_MIP.md](docs/FLEET_MIP.md) |
+| Brownfield locks | `backend/apps/fleet_opt/locks.py` · `seed_demo --brownfield` |
+| Copilot tools | `backend/apps/copilot/tools.py` |
 | Reliability score | `backend/apps/fleet/reliability.py` |
 | Compliance rules | `backend/apps/compliance/engine.py` |
-| LLM client | `backend/integrations/llm_client.py` (12s timeout) |
+| LLM client | `backend/integrations/llm_client.py` (tools loop + 12s timeout) |
 | Request trace | `backend/config/middleware.py` |
 | Opaque errors | `backend/config/exception_handler.py` |
+| Demo seed | `backend/seed/management/commands/seed_demo.py` |
+| PUNISH E2E | `scripts/e2e_punish.py` |
 
 More: [docs/architecture.md](docs/architecture.md), [docs/api.md](docs/api.md).
 
@@ -206,7 +233,7 @@ More: [docs/architecture.md](docs/architecture.md), [docs/api.md](docs/api.md).
 ```
 overall =
     0.30 * rate_per_mile_score
-  + 0.25 * (1 - deadhead_penalty)   # inverted in formula docs
+  + 0.25 * (1 - deadhead_penalty)   # see formula docs for inversion detail
   + 0.20 * fuel_efficiency_score
   + 0.15 * hos_feasibility
   + 0.10 * market_preference_score
@@ -223,8 +250,8 @@ Factors are min-max normalized 0–1 within the current batch before weighting.
 **Rank enrichments:**
 
 - Weather annotation on rows
-- Rate z-score benchmark vs seeded lane history
-- Compliance gate: drop high-value loads when state is `restricted` (or weak reliability defense-in-depth)
+- Rate z-score vs seeded lane history
+- Compliance gate: drop high-value loads when `restricted` (reliability defense-in-depth also applies)
 - Optional `best_pair` when backhaul beats best single on **net USD per hour**
 
 **Cache:** Redis key fingerprints truck inputs + load scored fields + diesel + `compliance_state` (TTL ~120s). Soft-fails if Redis blips.
@@ -246,23 +273,21 @@ Full detail: [docs/COMPLIANCE.md](docs/COMPLIANCE.md).
 
 ### Signals (synthetic on Driver)
 
-- `hos_violations_90d`
-- `inspection_pass_rate`
-- `on_time_pct`
+`hos_violations_90d` · `inspection_pass_rate` · `on_time_pct`  
 → `reliability_score` + `compliance_state` / `compliance_reason` / `compliance_history`
 
 ### How state is updated
 
 ```bash
-# Management (local / Render cron / seed_demo)
+# Management (local / Render cron / seed_demo already calls this)
 .venv/bin/python manage.py poll_compliance -v2
 
-# API (own fleet)
+# API (own fleet only)
 POST /api/compliance/poll/
 GET  /api/compliance/
 ```
 
-Optional Celery beat (15m) when Redis + workers available — Compose profile `celery`. Free Render can skip workers and cron the management command.
+Optional Celery beat (15m) when Redis + workers are available — Compose profile `celery`. Free Render can skip workers and cron the management command.
 
 ### Seed expectation after poll
 
@@ -275,7 +300,21 @@ Optional Celery beat (15m) when Redis + workers available — Compose profile `c
 
 ---
 
-## 7. Demo data (`seed_demo`)
+## 7. Fleet MIP + brownfield locks (HR-1 / HR-2)
+
+Full detail: [docs/FLEET_MIP.md](docs/FLEET_MIP.md).
+
+- **Decision vars:** binary \(x_{t,l}\) — truck \(t\) gets load \(l\).
+- **Objective:** maximize \(\sum U_{t,l}\, x_{t,l}\) where \(U\) is the same ranking overall score as `/api/rank/`.
+- **Hard constraints:** one load per truck · one truck per load · HOS/equipment feasibility mask · optional brownfield locks (\(x_{t^*,l^*}=1\)).
+- **Solvers:** `mip` (default, OR-Tools CP-SAT) · `hungarian` (scipy bipartite baseline).
+- **API response:** `assignments`, `objective_value`, `solver`, `constraints_summary`, `baseline_comparison`, `locked_assignments`.
+
+This is a **small BIP assignment** over ranking utilities — not factory-layout LP, Omniverse, or production OR at scale.
+
+---
+
+## 8. Demo data (`seed_demo`)
 
 | Truck | Equipment | HOS | Pref / no-go | Compliance signals |
 |-------|-----------|-----|--------------|--------------------|
@@ -289,12 +328,17 @@ Also seeds ~50+ lane loads, a dedicated Dallas↔Houston round-trip pair, lane r
 
 ```bash
 .venv/bin/python manage.py seed_demo
-.venv/bin/python manage.py seed_demo --flush   # clean board
+.venv/bin/python manage.py seed_demo --flush        # clean board
+.venv/bin/python manage.py seed_demo --brownfield   # 2 locked accepted/dispatched pairs
 ```
+
+Default Render start seeds **without** `--brownfield` (`locked_assignments` empty / `locked=0`). For lock demos, run brownfield in a Render shell after deploy.
+
+Freight brownfield lock = planning analogy for residual capacity beside a committed plan — **not** a digital twin / facility geometry.
 
 ---
 
-## 8. API map
+## 9. API map
 
 | Endpoint | Method | Auth | Purpose |
 |----------|--------|------|---------|
@@ -314,14 +358,15 @@ Also seeds ~50+ lane loads, a dedicated Dallas↔Houston round-trip pair, lane r
 | `/api/compliance/` | GET | yes | Fleet compliance snapshot |
 | `/api/compliance/poll/` | POST | yes | One poll cycle (own fleet) |
 
-**Rank notes:**
+**Rank:** `best_pair.combined_score` is **net USD/hr**, not the 0–1 overall. Payload includes `compliance_state` when eligible; `403` + reason when `suspended`.
 
-- `best_pair.combined_score` is **net USD per hour**, not the 0–1 overall.
-- Payload includes `compliance_state` when eligible; `403` + reason when `suspended`.
+**Fleet optimize:** query `?solver=` or body `{"solver":…}`; bad values default to `mip`. See [docs/FLEET_MIP.md](docs/FLEET_MIP.md).
+
+**Copilot:** optimize-intent messages use tool-calling (`optimize_fleet` / `rank_loads`); response may include `tools_called` and `optimize`. Ordinary NL search still uses filter→rank→narrate.
 
 ---
 
-## 9. Environment variables
+## 10. Environment variables
 
 | Variable | Required | Notes |
 |----------|----------|--------|
@@ -342,11 +387,11 @@ Also seeds ~50+ lane loads, a dedicated Dallas↔Houston round-trip pair, lane r
 
 **Never commit `.env`.** See [docs/credentials.md](docs/credentials.md).
 
-Local `.env` tip: use only `KEY=value` lines. Non-assignment notes (`neon = …`) print `Invalid line` warnings and can leak secrets into logs — keep notes out of `.env`.
+Local `.env` tip: only `KEY=value` lines. Free-form notes (`neon = …`) print `Invalid line` warnings and can leak secrets into logs.
 
 ---
 
-## 10. Local runbook
+## 11. Local runbook
 
 ### Docker (recommended)
 
@@ -364,7 +409,7 @@ Compose overrides DB/Redis. Optional Celery:
 docker compose --profile celery up worker beat
 ```
 
-### Without Docker (WSL: no bare `python`)
+### Without Docker (WSL: prefer `.venv/bin/python`)
 
 ```bash
 cd backend
@@ -378,33 +423,39 @@ cd frontend && npm install && npm run dev
 
 ---
 
-## 11. Verification (canonical)
+## 12. Verification (canonical)
 
 ### Unit tests
 
 ```bash
 cd backend && .venv/bin/python -m pytest -q
-# ~68 tests collected (scoring, remediation, compliance, weather, fleet_opt, …)
+# scoring, remediation, compliance, weather, fleet_opt/MIP, copilot tools, …
 ```
 
-### System health (one command — brutal + compliance)
+### Post-deploy PUNISH suite (authoritative)
 
 ```bash
-# Local
-python3 scripts/e2e.py http://127.0.0.1:8000 http://127.0.0.1:5173
+# Warm cold Render first
+curl -sS https://haulrank-pdmh.onrender.com/api/health/
 
 # Live
-python3 scripts/e2e.py https://haulrank-pdmh.onrender.com https://haulrank.vercel.app
+python3 scripts/e2e_punish.py \
+  https://haulrank-pdmh.onrender.com \
+  https://haulrank.vercel.app
 
-make e2e
+# Local
+python3 scripts/e2e_punish.py http://127.0.0.1:8000 http://127.0.0.1:5173
+
 make e2e-live
 ```
 
-Aliases: `scripts/e2e_brutal.py`, `scripts/e2e_full.py` → same suite.
+Aliases: `scripts/e2e.py`, `scripts/e2e_full.py`, `make e2e-punish` → same suite.
 
-**Suite sections:** health · CORS · auth/JWT abuse · DEBUG leak probes · fleet ACL · rank/cache/HOS · assignment HOS/double-offer/illegal transitions · concurrent race (8 trials) · explain grounding · adversarial copilot · fleet opt · analytics · frontend shell · continuous compliance.
+**Suite covers:** health features · CORS · auth/JWT/WAF injection probes · leak probes · fleet ACL · rank/cache/HOS · assignment races (10 trials) · explain grounding · adversarial copilot + `optimize_fleet` tools · MIP/Hungarian shape + objective math + concurrent optimize · compliance Sentinel · frontend shell.
 
-**Latest live result:** `PASSED 133  FAILED 0` · `SYSTEM E2E: ALL PASSED` (2026-07-12).
+**Latest live result:** `PASSED 183  FAILED 0` · `PUNISH E2E: ALL PASSED — live system is combat-ready` (2026-07-14).
+
+**WAF note:** SQL-looking payloads may return HTML **403 Blocked** from Render’s edge before Django. That is a valid reject; the suite accepts 403 for those probes.
 
 ### Compliance-only smoke
 
@@ -422,24 +473,24 @@ cd frontend && npm run build
 
 ---
 
-## 12. Demo script (5–7 minutes)
+## 13. Demo script (5–8 minutes)
 
 1. Warm API: `curl https://haulrank-pdmh.onrender.com/api/health/`
 2. Open https://haulrank.vercel.app/ → `demo` / `demo-pass-123`
-3. Select **Dallas dry_van** → **Rank loads** — show factor chips; second Rank is cached
+3. Select **Dallas dry_van** → **Rank loads** — factor chips; second Rank is cached
 4. Show **best round-trip** if present (Dallas↔Houston seeded)
 5. **Explain top 3** — narration cites stored factors (or grounded fallback)
-6. Note **compliance chip** on truck selector (Austin = restricted)
-7. Rank Austin → high-value loads gated; attempt high-$ assign → 400
-8. Copilot: *"dry van that nets at least 2000"* and *"Muéstrame cargas a Texas"*
-9. Offer → accept → dispatch → deliver; show history
-10. **Optimize fleet** + analytics panel
+6. Note **compliance chip** (Austin = restricted)
+7. Rank Austin → high-value loads gated; high-$ assign → 400
+8. Copilot: *"dry van that nets at least 2000"* then *"optimize the whole fleet with MIP"* (shows `tools_called`)
+9. **Optimize fleet** — UI shows solver=`mip`, objective, constraints, vs-Hungarian reason
+10. Offer → accept → dispatch → deliver; show history + analytics
 
-**Talk track:** scoring/ranking problem; AI only explains or parses; Sentinel-shaped compliance without autonomy; free-tier live URL.
+**Talk track:** scoring/ranking problem · AI only explains or tool-calls deterministic engines · Hungarian baseline + CP-SAT MIP with explicit constraints · Sentinel compliance without autonomy · free-tier live URL.
 
 ---
 
-## 13. Ops / debugging
+## 14. Ops / debugging
 
 Full guide: [docs/TRACING.md](docs/TRACING.md).
 
@@ -455,11 +506,11 @@ Adversarial audit history + remediations: [docs/ADVERSARIAL_AUDIT.md](docs/ADVER
 
 ---
 
-## 14. Known limitations (honest)
+## 15. Known limitations (honest)
 
 - Load board is **synthetic** — no live DAT/TMS.
-- Fleet MIP is a **small BIP assignment** over ranking utilities — not factory-layout LP, Omniverse, or production OR at scale.
-- Brownfield locked assignments (`seed_demo --brownfield`) are a **planning analogy** for residual capacity beside a committed plan — not a digital twin / facility geometry / production-line integration.
+- Fleet MIP is a **small BIP** over ranking utilities — not factory-layout LP / Omniverse / production OR at scale.
+- Brownfield locks are a **planning analogy**, not a digital twin or facility geometry.
 - Copilot tool-calling is a thin OpenRouter tools loop — **not** LangGraph.
 - Calm weather → no severe chip unless Open-Meteo reports severe or `WEATHER_DEMO=1`.
 - First rank can be slow when weather annotates many loads; **cached** repeats are fast.
@@ -469,10 +520,12 @@ Adversarial audit history + remediations: [docs/ADVERSARIAL_AUDIT.md](docs/ADVER
 - Repeated E2E runs create many delivered assignments; re-seed with `--flush` for a clean board.
 - Auth throttle may yield 429 after burst tests — wait ~1 minute.
 - Celery beat is optional; free Render typically uses on-demand / cron poll.
+- Render edge WAF may **403 Block** SQL-looking bodies (good; PUNISH accepts this).
+- Default seed has `locked=0`; use `--brownfield` for locked-assignment demos.
 
 ---
 
-## 15. Git / branching / authorship
+## 16. Git / branching / authorship
 
 ```
 main (releases / deploy)  ←  develop  ←  feature/<module>
@@ -482,21 +535,22 @@ main (releases / deploy)  ←  develop  ←  feature/<module>
 - **No** AI co-author trailers
 - Do not commit `.env` or secrets
 
-Recent milestone commits:
+### Milestone commits
 
 | Commit | Topic |
 |--------|--------|
+| `2446796` | Fleet MIP + brownfield locks + copilot tools + PUNISH E2E |
 | `e19a134` | Explain LLM timeout hardening + gunicorn timeout |
-| `862b6b3` | Sentinel continuous compliance + unified `scripts/e2e.py` |
+| `862b6b3` | Sentinel continuous compliance + unified system E2E |
 | `4ea393d` | Brutal live E2E + request-id hardening |
 | `23413d9` | Request tracing / login errors / optional Sentry |
 | `79c4337` | Free-tier deploy guide |
 | `22e62c7` | Adversarial audit harden for public deploy |
-| `12eaa4b` | Tier 3 complete |
+| `12eaa4b` | Tier 3 complete (fleet opt, compliance, rates, analytics) |
 
 ---
 
-## 16. Doc index
+## 17. Doc index
 
 | Doc | Purpose |
 |-----|---------|
@@ -515,28 +569,30 @@ Recent milestone commits:
 
 ---
 
-## 17. Handoff checklist (receiver)
+## 18. Handoff checklist (receiver)
 
-- [ ] Clone repo; confirm `main` at `e19a134` or newer
-- [ ] Open live UI; login `demo` / `demo-pass-123` (warm API first)
-- [ ] Run `python3 scripts/e2e.py https://haulrank-pdmh.onrender.com https://haulrank.vercel.app` → expect ALL PASSED
-- [ ] Read [docs/COMPLIANCE.md](docs/COMPLIANCE.md) and [docs/DEPLOY.md](docs/DEPLOY.md)
-- [ ] Confirm Render env still has `DJANGO_DEBUG=0`, production settings, CORS = Vercel origin
-- [ ] Confirm OpenRouter key present if LLM narrations (vs fallback) are required for a live interview
-- [ ] Know re-seed: Render shell or redeploy start command runs `seed_demo`
+- [ ] Clone repo; confirm `main` at `2446796` or newer
+- [ ] Warm API; open live UI; login `demo` / `demo-pass-123`
+- [ ] Run PUNISH → **183/0 ALL PASSED**
+- [ ] Read [docs/FLEET_MIP.md](docs/FLEET_MIP.md), [docs/COMPLIANCE.md](docs/COMPLIANCE.md), [docs/DEPLOY.md](docs/DEPLOY.md)
+- [ ] Confirm Render env: `DJANGO_DEBUG=0`, production settings, CORS = Vercel origin, `ortools` in image
+- [ ] Confirm OpenRouter key if live LLM narrations/tools (vs fallback) are required
+- [ ] Know re-seed: Render start runs `seed_demo`; optional `--brownfield` for locks
 - [ ] Know authorship rule before any commit
 
 ---
 
-## 18. Ready status
+## 19. Ready status
 
 | Gate | Result |
 |------|--------|
-| Unit tests | **Collected / passing** (~68) |
-| Live system E2E | **133 / 0 ALL PASSED** |
-| Public UI + API | **Live** |
-| DoD (MVP + Tier 2 + Tier 3) | **Met** |
+| Unit tests | **Passing** (fleet MIP, copilot tools, compliance, scoring, …) |
+| Live PUNISH E2E | **183 / 0 ALL PASSED** (2026-07-14) |
+| Public UI + API | **Live** (`haulrank.vercel.app` + Render) |
+| DoD (MVP + Tier 2 + Tier 3 + HR-1/2/3) | **Met** |
 | Audit remediations | **Met** |
 | Continuous compliance | **Met + live-verified** |
+| Fleet MIP + Hungarian | **Met + live-verified** |
+| Copilot tool-calling | **Met + live-verified** |
 
-**This handoff is complete.** The system is deployed, documented, and verifiable with one command.
+**This handoff is complete.** The system is deployed, documented, and combat-verified with one command.

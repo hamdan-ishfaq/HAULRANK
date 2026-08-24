@@ -3,6 +3,7 @@ import {
   Box,
   Button,
   Chip,
+  CircularProgress,
   Collapse,
   FormControl,
   InputLabel,
@@ -73,6 +74,7 @@ export default function DispatchPage() {
   const [truckId, setTruckId] = useState<number | "">("");
   const [rank, setRank] = useState<RankResponse | null>(null);
   const [explanations, setExplanations] = useState<Record<number, string>>({});
+  const [explainLoading, setExplainLoading] = useState<Record<number, boolean>>({});
   const [expanded, setExpanded] = useState<number | null>(null);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [busy, setBusy] = useState(false);
@@ -125,18 +127,28 @@ export default function DispatchPage() {
     }
   }
 
-  async function loadExplain() {
+  async function loadExplain(targetLoadId?: number) {
     if (!rank) return;
-    setBusy(true);
+    if (targetLoadId != null) {
+      setExplainLoading((prev) => ({ ...prev, [targetLoadId]: true }));
+    } else {
+      setBusy(true);
+    }
     try {
-      const data = await api.explain(rank.score_run_id);
-      const map: Record<number, string> = {};
-      for (const e of data.explanations) map[e.load_id] = e.explanation_text;
-      setExplanations(map);
+      const data = await api.explain(rank.score_run_id, targetLoadId);
+      setExplanations((prev) => {
+        const next = { ...prev };
+        for (const e of data.explanations) next[e.load_id] = e.explanation_text;
+        return next;
+      });
     } catch (e) {
       setError(String(e));
     } finally {
-      setBusy(false);
+      if (targetLoadId != null) {
+        setExplainLoading((prev) => ({ ...prev, [targetLoadId]: false }));
+      } else {
+        setBusy(false);
+      }
     }
   }
 
@@ -247,7 +259,16 @@ export default function DispatchPage() {
         sortable: false,
         renderCell: (p) => (
           <Stack direction="row" gap={1}>
-            <Button size="small" onClick={() => setExpanded(p.row.load_id)}>
+            <Button
+              size="small"
+              onClick={() => {
+                const loadId = p.row.load_id;
+                setExpanded(loadId);
+                if (!explanations[loadId]) {
+                  loadExplain(loadId);
+                }
+              }}
+            >
               Why?
             </Button>
             <Button size="small" variant="outlined" onClick={() => offer(p.row.load_id)}>
@@ -257,7 +278,7 @@ export default function DispatchPage() {
         ),
       },
     ],
-    [truckId],
+    [truckId, rank, explanations],
   );
 
   return (
@@ -304,7 +325,7 @@ export default function DispatchPage() {
           </Button>
           <Button
             variant="outlined"
-            onClick={loadExplain}
+            onClick={() => loadExplain()}
             disabled={busy || !rank}
           >
             Explain top 3
@@ -366,29 +387,39 @@ export default function DispatchPage() {
         </Box>
 
         <Collapse in={expanded != null}>
-          <Box mb={3} p={2} bgcolor="background.paper" borderRadius={1}>
-            <Typography variant="subtitle1" gutterBottom>
+          <Box mb={3} p={2} bgcolor="background.paper" borderRadius={1} border="1px solid #e0e0e0">
+            <Typography variant="subtitle1" gutterBottom fontWeight="bold">
               Why load #{expanded}?
             </Typography>
             {rank &&
               (() => {
                 const row = rank.results.find((r) => r.load_id === expanded);
                 if (!row) return null;
+                const isRowLoading = explainLoading[row.load_id];
                 return (
                   <>
                     <FactorChips row={row} />
-                    <Typography mt={1} variant="body2">
+                    <Typography mt={1} variant="body2" color="text.secondary">
                       overall={row.overall.toFixed(3)} · $/mi={row.rate_per_mile.toFixed(2)} ·
                       deadhead={row.deadhead_miles.toFixed(1)} mi
                     </Typography>
-                    <Typography mt={1}>
-                      {explanations[row.load_id] ||
-                        "Click “Explain top 3” for an LLM narration of the stored numbers."}
-                    </Typography>
+                    {isRowLoading ? (
+                      <Stack direction="row" gap={1} alignItems="center" mt={1.5}>
+                        <CircularProgress size={18} />
+                        <Typography variant="body2" color="text.secondary">
+                          Generating grounded explanation for load #{row.load_id}...
+                        </Typography>
+                      </Stack>
+                    ) : (
+                      <Typography mt={1.5} variant="body1">
+                        {explanations[row.load_id] ||
+                          "Click “Why?” on any row or “Explain top 3” for an LLM narration of stored numbers."}
+                      </Typography>
+                    )}
                   </>
                 );
               })()}
-            <Button sx={{ mt: 1 }} onClick={() => setExpanded(null)}>
+            <Button sx={{ mt: 1 }} size="small" onClick={() => setExpanded(null)}>
               Close
             </Button>
           </Box>
