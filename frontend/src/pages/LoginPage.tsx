@@ -23,7 +23,11 @@ export default function LoginPage() {
   const nav = useNavigate();
   const [username, setUsername] = useState("demo");
   const [password, setPassword] = useState("demo-pass-123");
-  const [error, setError] = useState("");
+  const [error, setError] = useState(() =>
+    new URLSearchParams(window.location.search).has("expired")
+      ? "Your session expired. Please sign in again."
+      : "",
+  );
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();

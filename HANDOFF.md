@@ -345,7 +345,8 @@ Freight brownfield lock = planning analogy for residual capacity beside a commit
 | `/api/health/` | GET | no | Liveness + feature flags |
 | `/api/auth/register/` | POST | no | User + carrier |
 | `/api/auth/token/` | POST | no | JWT access/refresh |
-| `/api/auth/token/refresh/` | POST | no | Refresh |
+| `/api/auth/token/refresh/` | POST | no | Refresh (rotates the refresh token) |
+| `/api/auth/logout/` | POST | no | Blacklist a refresh token |
 | `/api/trucks/` | CRUD | yes | Fleet (+ driver, reliability, compliance) |
 | `/api/loads/` | GET (POST/PATCH staff) | yes | Synthetic board |
 | `/api/rank/?truck_id=` | POST | yes | Rank + enrichments + optional `best_pair` |

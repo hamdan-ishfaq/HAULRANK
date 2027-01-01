@@ -23,7 +23,61 @@ function authHeaders(): HeadersInit {
     : { "Content-Type": "application/json" };
 }
 
-async function req<T>(path: string, init?: RequestInit): Promise<T> {
+// Access tokens last 5 minutes. On a 401 we refresh once and retry once.
+// Refresh tokens rotate, so only one refresh may run at a time: concurrent
+// 401s all wait on the same promise. Auth endpoints never trigger a refresh.
+let refreshInFlight: Promise<string> | null = null;
+
+function clearSession(): void {
+  localStorage.removeItem("access");
+  localStorage.removeItem("refresh");
+}
+
+function sessionExpired(): never {
+  clearSession();
+  window.location.replace("/login?expired=1");
+  throw new ApiError(401, "Your session has expired. Please sign in again.");
+}
+
+function refreshAccess(): Promise<string> {
+  refreshInFlight ??= doRefresh().finally(() => {
+    refreshInFlight = null;
+  });
+  return refreshInFlight;
+}
+
+async function doRefresh(): Promise<string> {
+  const refresh = localStorage.getItem("refresh");
+  if (!refresh) return sessionExpired();
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}/api/auth/token/refresh/`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refresh }),
+    });
+  } catch {
+    // Offline or API down: keep the session, the caller shows the error.
+    throw new ApiError(0, `Cannot reach API at ${API_BASE} to refresh your session.`);
+  }
+  if (res.ok) {
+    const tokens = (await res.json()) as Tokens;
+    localStorage.setItem("access", tokens.access);
+    localStorage.setItem("refresh", tokens.refresh);
+    return tokens.access;
+  }
+  if (res.status >= 500 || res.status === 429) {
+    throw new ApiError(res.status, "Could not refresh your session. Try again.");
+  }
+  // The refresh token was rejected (expired, blacklisted or already rotated).
+  // Another tab may have rotated it a moment ago; if so, use its newer pair.
+  const newerRefresh = localStorage.getItem("refresh");
+  const newerAccess = localStorage.getItem("access");
+  if (newerRefresh && newerRefresh !== refresh && newerAccess) return newerAccess;
+  return sessionExpired();
+}
+
+async function req<T>(path: string, init?: RequestInit, retried = false): Promise<T> {
   const url = `${API_BASE}${path}`;
   let res: Response;
   try {
@@ -39,6 +93,10 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
       0,
       `Cannot reach API at ${API_BASE} (${msg}). Check VITE_API_BASE and CORS.`,
     );
+  }
+  if (res.status === 401 && !retried && !path.startsWith("/api/auth/")) {
+    await refreshAccess();
+    return req<T>(path, init, true);
   }
   if (!res.ok) {
     const body = await res.text();
@@ -66,6 +124,19 @@ export async function login(username: string, password: string): Promise<Tokens>
   localStorage.setItem("access", tokens.access);
   localStorage.setItem("refresh", tokens.refresh);
   return tokens;
+}
+
+export async function logout(): Promise<void> {
+  const refresh = localStorage.getItem("refresh");
+  clearSession();
+  if (!refresh) return;
+  // Blacklist the refresh token on the server. Local sign-out already happened,
+  // so a failed request here is not an error for the user.
+  await fetch(`${API_BASE}/api/auth/logout/`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ refresh }),
+  }).catch(() => undefined);
 }
 
 export type Driver = {

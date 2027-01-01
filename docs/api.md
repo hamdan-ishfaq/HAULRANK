@@ -5,7 +5,8 @@
 | `/api/health/` | GET | no | Liveness |
 | `/api/auth/register/` | POST | no | Register |
 | `/api/auth/token/` | POST | no | JWT obtain |
-| `/api/auth/token/refresh/` | POST | no | JWT refresh |
+| `/api/auth/token/refresh/` | POST | no | JWT refresh (rotates the refresh token) |
+| `/api/auth/logout/` | POST | no | Blacklist a refresh token |
 | `/api/trucks/` | CRUD | yes | Fleet (+ driver reliability) |
 | `/api/loads/` | CRUD | yes | Load board |
 | `/api/rank/?truck_id=` | POST | yes | Rank loads; `best_single`; optional `best_pair` |
