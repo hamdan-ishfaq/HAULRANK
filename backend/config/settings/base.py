@@ -169,6 +169,9 @@ WEATHER_REFRESH_ASYNC = env.bool("WEATHER_REFRESH_ASYNC", default=False)
 # Without a worker: refresh in a few background threads of the API process.
 WEATHER_REFRESH_THREADS = env.bool("WEATHER_REFRESH_THREADS", default=False)
 
+# The public demo account (seed_demo). Only it may simulate a truck driving.
+DEMO_USERNAME = "demo"
+
 # Scoring defaults
 AVG_SPEED_MPH = 55.0
 FALLBACK_DIESEL_USD_PER_GAL = 3.80

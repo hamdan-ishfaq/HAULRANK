@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 
+from apps.scoring.engine import AVG_SPEED_MPH
 from apps.scoring.models import ScoreBreakdown, ScoreRun
 from integrations import llm_client
 
@@ -19,18 +20,16 @@ SYSTEM = (
 def grounded_fallback(payload: dict) -> str:
     """Deterministic narration from stored numbers — used when LLM times out/fails."""
     return (
-        f"Rank #{payload['rank']} overall {payload['overall']:.2f} to {payload['dest_market']}: "
-        f"${payload['rate_usd']:.0f} for {payload['miles']:.0f} mi "
-        f"(${payload['rate_per_mile']:.2f}/mi, score {payload['rate_per_mile_score']:.2f}); "
-        f"deadhead {payload['deadhead_miles']:.0f} mi (penalty {payload['deadhead_penalty']:.2f}); "
-        f"fuel (net per paid mile, empty miles included) {payload['fuel_efficiency_score']:.2f}, "
-        f"HOS {payload['hos_feasibility']:.2f}, "
-        f"market {payload['market_preference_score']:.2f}."
+        f"This load pays ${payload['rate_usd']:,.0f} for {payload['miles']:,.0f} miles to {payload['dest_market']}. "
+        f"Diesel, including {payload['deadhead_miles']:,.0f} empty miles to the pickup, is about "
+        f"${payload['fuel_cost_usd']:,.0f}, which leaves ${payload['rate_usd'] - payload['fuel_cost_usd']:,.0f}. "
+        f"It needs about {payload['hours_needed']:.1f} driving hours. "
+        f"Rank #{payload['rank']} for this truck, overall score {payload['overall']:.2f} out of 1."
     )
 
 
 def explain_top_n(score_run: ScoreRun, n: int = 3, load_id: int | None = None) -> list[ScoreBreakdown]:
-    qs = score_run.results.select_related("load")
+    qs = score_run.results.select_related("load", "score_run__truck")
     if load_id is not None:
         qs = qs.filter(load_id=load_id)
     else:
@@ -52,6 +51,10 @@ def explain_top_n(score_run: ScoreRun, n: int = 3, load_id: int | None = None) -
             "dest_market": row.load.dest_market,
             "miles": row.load.miles,
             "rate_usd": row.load.rate_usd,
+            "fuel_cost_usd": round(
+                score_run.diesel_usd_per_gal / row.score_run.truck.mpg * (row.load.miles + row.deadhead_miles), 2
+            ),
+            "hours_needed": round(row.deadhead_miles / AVG_SPEED_MPH + row.load.est_transit_hours, 2),
         }
         try:
             text = llm_client.complete(SYSTEM, json.dumps(payload))

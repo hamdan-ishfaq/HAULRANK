@@ -31,7 +31,11 @@ position of each truck every 10 seconds.
   minutes ago"). Fixes from the simulator carry `simulated: true` and are
   labelled "simulated".
 
-A phone can never set `simulated`. Only the simulator writes it.
+A phone can never set `simulated`. Only the simulator writes it, either the
+command above or `POST /api/tracking/simulate/` (`{"assignment", "progress"}`).
+That endpoint exists for the public demo: it answers only the `demo` account,
+only for its own dispatched loads, and places the truck on the line from pickup
+to drop-off. The map's "Play the drive" button calls it.
 
 ## Demo simulator
 

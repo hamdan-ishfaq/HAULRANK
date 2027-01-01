@@ -10,3 +10,8 @@ class PositionItemSerializer(serializers.Serializer):
 
 class PositionBatchSerializer(serializers.Serializer):
     positions = PositionItemSerializer(many=True, allow_empty=False, max_length=500)
+
+
+class SimulateSerializer(serializers.Serializer):
+    assignment = serializers.IntegerField()
+    progress = serializers.FloatField(min_value=0, max_value=1)

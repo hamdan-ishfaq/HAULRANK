@@ -1,3 +1,6 @@
+import logging
+
+from django.conf import settings
 from rest_framework import generics, permissions
 from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
@@ -5,7 +8,10 @@ from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
 
+from . import demo
 from .serializers import RegisterSerializer
+
+logger = logging.getLogger("haulrank.demo")
 
 
 class AuthBurstThrottle(AnonRateThrottle):
@@ -26,6 +32,15 @@ class RegisterView(generics.CreateAPIView):
 
 class ThrottledTokenObtainPairView(TokenObtainPairView):
     throttle_classes = [AuthBurstThrottle]
+
+    def post(self, request, *args, **kwargs):
+        response = super().post(request, *args, **kwargs)  # raises when the sign-in fails
+        if request.data.get("username") == settings.DEMO_USERNAME:
+            try:
+                demo.reset_if_idle()
+            except Exception:
+                logger.exception("demo reset failed")  # never a reason to refuse the sign-in
+        return response
 
 
 class LogoutView(generics.GenericAPIView):

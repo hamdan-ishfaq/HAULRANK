@@ -161,7 +161,7 @@ Render free sleeps after ~15 minutes idle. First request can take 30–60s. **Al
 
 ```
 Browser (Vercel)
-  React + Vite + MUI
+  React + Vite + TanStack Query
        │  JWT (SimpleJWT)
        ▼
 API (Render / Gunicorn)
@@ -517,7 +517,7 @@ Adversarial audit history + remediations: [docs/ADVERSARIAL_AUDIT.md](docs/ADVER
 - First rank can be slow when weather annotates many loads; **cached** repeats are fast.
 - OpenRouter cold/slow → explain uses **deterministic grounded fallback** (still cites stored numbers).
 - Render free **sleeps**; warm before demos.
-- MUI bundle is large (~900KB) — fine for demo, not Lighthouse-optimized.
+- The public demo has no phones; the demo account moves its own trucks with `POST /api/tracking/simulate/` (positions flagged simulated).
 - Repeated E2E runs create many delivered assignments; re-seed with `--flush` for a clean board.
 - Auth throttle may yield 429 after burst tests — wait ~1 minute.
 - Celery beat is optional; free Render typically uses on-demand / cron poll.

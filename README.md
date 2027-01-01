@@ -4,6 +4,16 @@ Transparent load-scoring and dispatch-ranking for small carriers — a scoped-do
 
 > At FFC I traced how a fertilizer order becomes a truck movement, an allocation, and a billing document — real freight, real audit trail. HaulRank applies that same document-flow discipline to load ranking: every score is reproducible, every assignment has a state, and the AI layer only ever explains a number the backend already computed.
 
+The start page shows the problem on three sample loads: move the truck, the diesel price or the driver's hours and the best choice changes. Inside, a guided tour walks through one job on the real screens, from ranking to delivery.
+
+![Start page with three sample loads](docs/images/start.png)
+
+![Ranked loads with the reason for the top one](docs/images/loads.png)
+
+![Live map with simulated trucks](docs/images/map.png)
+
+The loads and truck positions in these pictures are made-up demo data.
+
 ## What it does
 
 1. **Deterministic score** — rate/mi, deadhead, fuel (EIA), HOS feasibility, market fit (pure Python, unit-tested).
@@ -21,7 +31,7 @@ Load board data is **synthetic** (seeded CSV/JSON), stated openly — no fake li
 |-------|--------|
 | API | Django + DRF + SimpleJWT |
 | DB / cache | Postgres + Redis |
-| UI | React + Vite + MUI |
+| UI | React + Vite, TanStack Query, Leaflet; plain CSS |
 | Local | Docker Compose |
 | LLM (explanations and copilot) | OpenRouter, default `openai/gpt-4o-mini` |
 
@@ -35,7 +45,7 @@ Load board data is **synthetic** (seeded CSV/JSON), stated openly — no fake li
 
 ```
 backend/     Django apps (fleet, loads, scoring, …)
-frontend/    React + MUI
+frontend/    React app: a start page with a worked example, then Loads, Assignments, Map, Fleet plan, Copilot
 docs/        architecture, formula, API notes
 ```
 
@@ -82,6 +92,14 @@ make e2e-live
 ```
 
 Unit tests: `cd backend && .venv/bin/python -m pytest -q`
+
+Browser test of the whole flow (needs the PostgreSQL and Redis named in `DATABASE_URL` and `REDIS_URL`; it **reseeds the demo data**):
+
+```bash
+cd frontend
+npx playwright install chromium   # once
+E2E_PYTHON=$PWD/../backend/.venv/bin/python npm run test:e2e
+```
 
 Handoff: [HANDOFF.md](HANDOFF.md). Fleet MIP: [docs/FLEET_MIP.md](docs/FLEET_MIP.md). Compliance: [docs/COMPLIANCE.md](docs/COMPLIANCE.md). Deploy: [docs/DEPLOY.md](docs/DEPLOY.md). Tracing: [docs/TRACING.md](docs/TRACING.md).
 

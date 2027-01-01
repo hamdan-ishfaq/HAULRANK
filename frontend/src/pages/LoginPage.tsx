@@ -1,91 +1,92 @@
-import { Alert, Box, Button, Paper, Stack, TextField, Typography } from "@mui/material";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
-import { API_BASE, ApiError, login } from "../api/client";
+import { useLocation, useNavigate } from "react-router-dom";
+import { ApiError, login } from "../api/client";
+import { apiMessage } from "../api/errors";
+import { queryClient } from "../api/queries";
+import { Example } from "../start/Example";
+import { Button } from "../ui/Button";
+import { Field } from "../ui/Field";
+import { Notice } from "../ui/States";
+import { ThemeToggle } from "../ui/ThemeToggle";
 
-function formatLoginError(err: unknown): string {
-  if (err instanceof ApiError) {
-    if (err.status === 0) return err.body;
-    if (err.status === 401) return "Wrong username or password (401).";
-    if (err.status === 429) return "Too many login attempts (429). Wait a minute and retry.";
-    if (err.status === 403) return `Forbidden (403). ${err.body}`;
-    if (err.status >= 500) {
-      return `Server error (${err.status}). request_id=${err.requestId || "n/a"} body=${err.body}`;
-    }
-    return `Login failed (${err.status}): ${err.body}`;
-  }
-  if (err instanceof Error) return err.message;
-  return "Login failed";
-}
+const DEMO = { username: "demo", password: "demo-pass-123" };
 
 export default function LoginPage() {
-  const nav = useNavigate();
-  const [username, setUsername] = useState("demo");
-  const [password, setPassword] = useState("demo-pass-123");
+  const navigate = useNavigate();
+  const from = (useLocation().state as { from?: string } | null)?.from ?? "/";
+  const [username, setUsername] = useState(DEMO.username);
+  const [password, setPassword] = useState(DEMO.password);
+  const [pending, setPending] = useState(false);
   const [error, setError] = useState(() =>
     new URLSearchParams(window.location.search).has("expired")
       ? "Your session expired. Please sign in again."
       : "",
   );
 
-  async function onSubmit(e: FormEvent) {
-    e.preventDefault();
+  useEffect(() => {
+    document.title = "HaulRank: which load should this truck take?";
+  }, []);
+
+  async function signIn(user: string, pass: string) {
     setError("");
+    setPending(true);
     try {
-      await login(username, password);
-      nav("/");
+      await login(user, pass);
+      queryClient.clear();
+      navigate(from);
     } catch (err) {
-      console.error("[HaulRank] login failed", { API_BASE, err });
-      setError(formatLoginError(err));
+      console.error("[HaulRank] login failed", err);
+      setError(
+        err instanceof ApiError && err.status === 401 ? "Wrong username or password." : apiMessage(err),
+      );
+      setPending(false);
     }
   }
 
+  function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    void signIn(username, password);
+  }
+
   return (
-    <Box
-      minHeight="100vh"
-      display="flex"
-      alignItems="center"
-      justifyContent="center"
-      sx={{
-        background:
-          "radial-gradient(ellipse at 20% 20%, #dce8e2 0%, transparent 50%), linear-gradient(160deg, #f3f0e8, #e5ebe7)",
-      }}
-    >
-      <Paper sx={{ p: 4, width: 400 }} elevation={0} variant="outlined">
-        <Typography variant="h4" gutterBottom>
-          HaulRank
-        </Typography>
-        <Typography color="text.secondary" mb={1}>
-          Dispatch ranking for small carriers
-        </Typography>
-        <Typography variant="caption" color="text.secondary" display="block" mb={2}>
-          API: {API_BASE}
-        </Typography>
-        <Stack component="form" gap={2} onSubmit={onSubmit}>
-          <TextField
-            label="Username"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            fullWidth
-          />
-          <TextField
-            label="Password"
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            fullWidth
-          />
-          {error && (
-            <Alert severity="error" sx={{ wordBreak: "break-word" }}>
-              {error}
-            </Alert>
-          )}
-          <Button type="submit" variant="contained">
-            Sign in
+    <main className="start">
+      <header className="start-head">
+        <span className="brand">HaulRank</span>
+        <ThemeToggle />
+      </header>
+      {error && <Notice bad>{error}</Notice>}
+      <div className="start-grid">
+        <div className="start-intro">
+          <h1>Which load should this truck take?</h1>
+          <p>
+            A small trucking company has to pick the load that leaves the most money after fuel, the empty miles to collect
+            it and the driver's limited hours. The biggest pay cheque is often the wrong pick.
+          </p>
+          <p>HaulRank ranks the loads, shows why, and follows the chosen one until it is delivered.</p>
+          <Button variant="primary" disabled={pending} onClick={() => signIn(DEMO.username, DEMO.password)}>
+            {pending ? "Signing in…" : "Open the demo"}
           </Button>
-        </Stack>
-      </Paper>
-    </Box>
+          <p className="muted">
+            {pending ? "The first visit can take up to a minute while the server wakes." : "No sign-up and nothing to type."}
+          </p>
+          <details>
+            <summary>Sign in with an account</summary>
+            <form onSubmit={onSubmit}>
+              <Field label="Username">
+                <input autoComplete="username" required value={username} onChange={(e) => setUsername(e.target.value)} />
+              </Field>
+              <Field label="Password">
+                <input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+              </Field>
+              <Button type="submit" disabled={pending}>
+                Sign in
+              </Button>
+            </form>
+          </details>
+        </div>
+        <Example />
+      </div>
+    </main>
   );
 }

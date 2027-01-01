@@ -132,14 +132,14 @@ def _template_narration(engine_payload: dict[str, Any]) -> str:
     for row in results[:3]:
         parts.append(
             f"Load {row['load_id']} scores {row['overall']:.3f} "
-            f"(${row['rate_per_mile']:.2f}/mi, {row['deadhead_miles']:.0f} mi deadhead)"
+            f"(${row['rate_per_mile']:.2f} a mile, {row['deadhead_miles']:.0f} empty miles)"
         )
     text = "Top matches from the engine: " + "; ".join(parts) + "."
     pair = engine_payload.get("best_pair")
     if pair:
         text += (
             f" Best pair: outbound {pair['outbound_id']} + return {pair['return_id']} "
-            f"(combined {pair['combined_score']:.2f} net USD/hr)."
+            f"(combined {pair['combined_score']:.2f} USD per driving hour after fuel)."
         )
     return text
 

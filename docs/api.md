@@ -16,10 +16,11 @@
 | `/api/copilot/` | POST | yes | NL → filters/tools → engine → narrate (`tools_called` when optimize path) |
 | `/api/fleet/optimize/?solver=` | POST | yes | Multi-truck assignment (`mip` default, or `hungarian`) |
 | `/api/analytics/summary/` | GET | yes | Fleet KPIs |
+| `/api/tracking/simulate/` | POST | demo account only | `{assignment, progress 0..1}`: one simulated position on a dispatched load |
 
 `POST /api/assignments/` returns 409 `{"detail": "This load was just taken", "code": "load_already_taken"}` when another dispatcher's offer won the same load at the same moment. A load that is already taken when the request starts gets 400 instead.
 
-Rank pages: `results` holds `limit` rows from `offset`. `next_offset` is null on the last page. Rows carry `weather_status`: `clear`, `severe`, `unavailable`, or `pending` (weather not cached yet; never blocks the ranking).
+Rank pages: `results` holds `limit` rows from `offset`. Each row carries the load figures (`miles`, `rate_usd`, `dest_market`, `est_transit_hours`) as well as the score parts. `next_offset` is null on the last page. Rows carry `weather_status`: `clear`, `severe`, `unavailable`, or `pending` (weather not cached yet; never blocks the ranking).
 
 `best_pair.combined_score` = net USD/hour. Returned only when it beats the top single on that same metric.
 

@@ -60,6 +60,21 @@ def ingest(user, items: list[dict]) -> dict:
     return {"received": len(rows), "rejected": rejected}
 
 
+def simulate_fix(
+    assignment: Assignment, progress: float, recorded_at=None, start=None
+) -> TruckPosition:
+    """A demo position on the straight line to the destination, flagged simulated."""
+    truck, load = assignment.truck, assignment.load
+    lat, lon = start or (truck.current_lat, truck.current_lon)
+    return TruckPosition(
+        truck=truck,
+        latitude=lat + (load.dest_lat - lat) * progress,
+        longitude=lon + (load.dest_lon - lon) * progress,
+        recorded_at=recorded_at or timezone.now(),
+        simulated=True,
+    )
+
+
 def latest_for_user(user) -> list[dict]:
     now = timezone.now()
     newest = TruckPosition.objects.filter(truck_id=OuterRef("pk")).order_by(

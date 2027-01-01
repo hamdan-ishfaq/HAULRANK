@@ -1,0 +1,59 @@
+/* The one place for colour and type, taken from the portfolio design system. */
+:root {
+  --page: #ffcb3d;
+  --surface: #ffffff;
+  --panel: rgb(255 251 240 / 0.9);
+  --panel-soft: rgb(255 251 240 / 0.8);
+  --ink: #1c1812;
+  --soft: #514a3c;
+  --fault: #a81f13;
+  --marker: #ffc42e;
+  --btn-on: #ffd04a;
+  --shine: #ffffff;
+  --edge: rgb(255 255 255 / 0.6);
+  --shadow: rgb(120 80 0 / 0.26);
+  --wall-0: #ffcb3d;
+  --wall-1: #ffd966;
+  --wall-2: #ffbd1f;
+  --wall-3: #ffd454;
+  --wall-4: #fff0c2;
+  --part-rate: #1c1812;
+  --part-deadhead: #8a6100;
+  --part-fuel: #d99a00;
+  --part-hos: #77705f;
+  --part-market: #ffc42e;
+  color-scheme: light;
+}
+
+html.dark {
+  --page: #121212;
+  --surface: #262626;
+  --panel: rgb(38 38 38 / 0.92);
+  --panel-soft: rgb(38 38 38 / 0.8);
+  --ink: #f6f4ef;
+  --soft: #c9c5bb;
+  --fault: #ff9c82;
+  --btn-on: #1c1812;
+  --shine: rgb(255 255 255 / 0.2);
+  --edge: rgb(255 255 255 / 0.1);
+  --shadow: rgb(0 0 0 / 0.5);
+  --wall-0: #121212;
+  --wall-1: #1f1f1f;
+  --wall-2: #3a2f12;
+  --wall-3: #191919;
+  --wall-4: #7d5b12;
+  --part-rate: #f6f4ef;
+  --part-deadhead: #ffd04a;
+  --part-fuel: #b78300;
+  --part-hos: #9d988c;
+  --part-market: #ffeaa8;
+  color-scheme: dark;
+}
+
+:root {
+  --line: color-mix(in srgb, var(--ink) 13%, transparent);
+  --line-strong: color-mix(in srgb, var(--ink) 45%, transparent);
+  --chip: color-mix(in srgb, var(--ink) 8%, transparent);
+  --ease: cubic-bezier(0.23, 1, 0.32, 1);
+  --font: "Inter Variable", system-ui, sans-serif;
+}

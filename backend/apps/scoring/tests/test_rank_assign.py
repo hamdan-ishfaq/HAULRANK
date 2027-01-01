@@ -109,3 +109,17 @@ def test_assignment_chain(api, setup):
     hist = api.get(f"/api/assignments/{aid}/history/")
     assert hist.status_code == 200
     assert len(hist.data["history"]) == 4
+
+
+@pytest.mark.django_db
+def test_rank_rows_carry_load_figures_and_duplicate_offer_is_readable(api, setup):
+    user, truck, load_ok = setup
+    api.force_authenticate(user)
+    row = api.post(f"/api/rank/?truck_id={truck.id}").data["results"][0]
+    assert (row["miles"], row["rate_usd"], row["dest_market"]) == (240, 900, "TX")
+
+    body = {"load": load_ok.id, "truck": truck.id}
+    assert api.post("/api/assignments/", body, format="json").status_code == 201
+    again = api.post("/api/assignments/", body, format="json")
+    assert again.status_code == 400
+    assert again.data["load"] == ["Load already assigned"]
