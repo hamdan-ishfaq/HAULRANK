@@ -17,6 +17,8 @@
 | `/api/fleet/optimize/?solver=` | POST | yes | Multi-truck assignment (`mip` default, or `hungarian`) |
 | `/api/analytics/summary/` | GET | yes | Fleet KPIs |
 
+`POST /api/assignments/` returns 409 `{"detail": "This load was just taken", "code": "load_already_taken"}` when another dispatcher's offer won the same load at the same moment. A load that is already taken when the request starts gets 400 instead.
+
 `best_pair.combined_score` = net USD/hour. Returned only when it beats the top single on that same metric.
 
 ### Fleet optimize response
