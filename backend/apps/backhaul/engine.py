@@ -7,6 +7,8 @@ from dataclasses import dataclass
 from apps.scoring.engine import AVG_SPEED_MPH, LoadInput, TruckInput, rank_loads
 from integrations.distance import haversine_miles
 
+RETURN_RADIUS_MILES = 75.0
+
 
 @dataclass(frozen=True)
 class TripPair:
@@ -28,7 +30,7 @@ def best_backhaul_pair(
     outbound: LoadInput,
     candidates: list[LoadInput],
     diesel_usd_per_gal: float,
-    radius_miles: float = 75.0,
+    radius_miles: float = RETURN_RADIUS_MILES,
 ) -> TripPair | None:
     deadhead1 = haversine_miles(truck.lat, truck.lon, outbound.origin_lat, outbound.origin_lon)
     hours_used = deadhead1 / AVG_SPEED_MPH + outbound.est_transit_hours
@@ -104,15 +106,22 @@ def best_chain_for_top_outbounds(
     loads: list[LoadInput],
     diesel_usd_per_gal: float,
     top_n: int = 5,
-    radius_miles: float = 75.0,
+    radius_miles: float = RETURN_RADIUS_MILES,
+    return_pool: list[LoadInput] | None = None,
 ) -> TripPair | None:
+    """return_pool: loads to consider as return legs (defaults to loads).
+
+    Must contain every open load within radius_miles of each top outbound's
+    drop-off; the scoring view passes a database-prefiltered pool for that.
+    """
     ranked = rank_loads(truck, loads, diesel_usd_per_gal)[:top_n]
     by_id = {l.id: l for l in loads}
+    pool = loads if return_pool is None else return_pool
     best: TripPair | None = None
     for r in ranked:
         outbound = by_id[r.load_id]
         pair = best_backhaul_pair(
-            truck, outbound, loads, diesel_usd_per_gal, radius_miles=radius_miles
+            truck, outbound, pool, diesel_usd_per_gal, radius_miles=radius_miles
         )
         if pair and (best is None or pair.combined_score > best.combined_score):
             best = pair

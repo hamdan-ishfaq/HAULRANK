@@ -19,5 +19,9 @@ class Load(models.Model):
     pickup_window_end = models.DateTimeField()
     est_transit_hours = models.FloatField()
 
+    class Meta:
+        # Ranking prefilter: origin latitude/longitude bounding box (see apps/scoring/candidates.py).
+        indexes = [models.Index(fields=["origin_lat", "origin_lon"], name="load_origin_latlon_idx")]
+
     def __str__(self) -> str:
         return f"{self.dest_market} {self.miles}mi ${self.rate_usd}"

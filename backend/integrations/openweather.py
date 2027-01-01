@@ -102,6 +102,11 @@ def _from_openweather(lat: float, lon: float, key: str) -> WeatherRisk | None:
     return WeatherRisk(True, f"Weather: {desc}", 0.4, "severe")
 
 
+def route_cache_key(origin_lat: float, origin_lon: float, dest_lat: float, dest_lon: float) -> str:
+    lat, lon = midpoint(origin_lat, origin_lon, dest_lat, dest_lon)
+    return f"wx:{lat:.2f}:{lon:.2f}"
+
+
 def assess_route(
     origin_lat: float,
     origin_lon: float,
@@ -114,7 +119,7 @@ def assess_route(
         return WeatherRisk(True, "Demo: severe winter storm on corridor", 0.45, "severe")
 
     lat, lon = midpoint(origin_lat, origin_lon, dest_lat, dest_lon)
-    cache_key = f"wx:{lat:.2f}:{lon:.2f}"
+    cache_key = route_cache_key(origin_lat, origin_lon, dest_lat, dest_lon)
     cached = cache.get(cache_key)
     if cached is not None:
         if "status" not in cached:
