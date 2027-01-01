@@ -15,6 +15,8 @@ WEIGHTS = {
     "market": 0.10,
 }
 AVG_SPEED_MPH = 55.0
+# Bump when the scoring math changes so cached rank results are not reused.
+ENGINE_VERSION = "2"
 
 
 @dataclass(frozen=True)
@@ -65,6 +67,24 @@ def _minmax(values: list[float]) -> list[float]:
     return [(v - lo) / (hi - lo) for v in values]
 
 
+def net_per_paid_mile(
+    rate_per_mile: float,
+    fuel_cost_per_mi: float,
+    deadhead_mi: float,
+    loaded_mi: float,
+) -> float:
+    """Rate per paid mile minus fuel for every mile driven.
+
+    Fuel for the empty miles to pickup is spread over the paid miles:
+    fuel_cost_per_mi * (1 + deadhead_mi / loaded_mi). If loaded_mi is zero or
+    missing there is nothing to spread over, so only the loaded-mile fuel is
+    charged (is_feasible already excludes such loads from ranking).
+    """
+    if not loaded_mi or loaded_mi <= 0:
+        return rate_per_mile - fuel_cost_per_mi
+    return rate_per_mile - fuel_cost_per_mi * (1.0 + deadhead_mi / loaded_mi)
+
+
 def _market_raw(load: LoadInput, truck: TruckInput) -> float:
     if load.dest_market in truck.no_go_markets:
         return 0.0
@@ -105,7 +125,7 @@ def rank_loads(
         deadhead = haversine_miles(truck.lat, truck.lon, load.origin_lat, load.origin_lon)
         rpm = load.rate_usd / load.miles
         fuel_cost_per_mi = diesel_usd_per_gal / truck.mpg if truck.mpg > 0 else 0.0
-        net_per_mi = rpm - fuel_cost_per_mi
+        net_per_mi = net_per_paid_mile(rpm, fuel_cost_per_mi, deadhead, load.miles)
         market = _market_raw(load, truck)
         candidates.append((load, rpm, deadhead, net_per_mi, market))
 

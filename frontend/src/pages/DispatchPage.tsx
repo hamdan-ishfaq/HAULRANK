@@ -49,7 +49,7 @@ function FactorChips({ row }: { row: RankResult }) {
   const items = [
     { label: "rate", v: row.rate_per_mile_score, color: "success" as const },
     { label: "deadhead", v: 1 - row.deadhead_penalty, color: "warning" as const },
-    { label: "fuel", v: row.fuel_efficiency_score, color: "info" as const },
+    { label: "fuel (net/mi)", v: row.fuel_efficiency_score, color: "info" as const },
     { label: "HOS", v: row.hos_feasibility, color: "secondary" as const },
     { label: "market", v: row.market_preference_score, color: "primary" as const },
   ];

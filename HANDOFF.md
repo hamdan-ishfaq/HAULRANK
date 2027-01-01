@@ -234,7 +234,7 @@ More: [docs/architecture.md](docs/architecture.md), [docs/api.md](docs/api.md).
 overall =
     0.30 * rate_per_mile_score
   + 0.25 * (1 - deadhead_penalty)   # see formula docs for inversion detail
-  + 0.20 * fuel_efficiency_score
+  + 0.20 * fuel_efficiency_score    # net $/paid mile, fuel for empty miles included
   + 0.15 * hos_feasibility
   + 0.10 * market_preference_score
 ```

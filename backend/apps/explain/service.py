@@ -23,7 +23,8 @@ def grounded_fallback(payload: dict) -> str:
         f"${payload['rate_usd']:.0f} for {payload['miles']:.0f} mi "
         f"(${payload['rate_per_mile']:.2f}/mi, score {payload['rate_per_mile_score']:.2f}); "
         f"deadhead {payload['deadhead_miles']:.0f} mi (penalty {payload['deadhead_penalty']:.2f}); "
-        f"fuel {payload['fuel_efficiency_score']:.2f}, HOS {payload['hos_feasibility']:.2f}, "
+        f"fuel (net per paid mile, empty miles included) {payload['fuel_efficiency_score']:.2f}, "
+        f"HOS {payload['hos_feasibility']:.2f}, "
         f"market {payload['market_preference_score']:.2f}."
     )
 

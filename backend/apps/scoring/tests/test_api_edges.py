@@ -93,6 +93,26 @@ def test_rank_cache_hit_same_payload(api, two_users):
     assert r1.data["results"] == r2.data["results"]
 
 
+def test_rank_cache_key_changes_with_engine_version(monkeypatch):
+    # Old cached rank results (pre formula change) must not be served after a version bump.
+    from apps.scoring import views
+    from apps.scoring.engine import LoadInput, TruckInput
+
+    truck = TruckInput(
+        id=1, equipment_type="dry_van", lat=32.7, lon=-96.8, mpg=6.5,
+        hos_hours_remaining=11.0, preferred_markets=[], no_go_markets=[],
+    )
+    load = LoadInput(
+        id=2, origin_lat=32.7, origin_lon=-96.8, dest_lat=29.7, dest_lon=-95.3,
+        dest_market="TX", miles=200.0, rate_usd=600.0, equipment_type="dry_van",
+        est_transit_hours=4.0,
+    )
+    before = views._rank_fingerprint(truck, [load], 3.8, compliance_state="clear")
+    monkeypatch.setattr(views, "ENGINE_VERSION", "not-the-current-version")
+    after = views._rank_fingerprint(truck, [load], 3.8, compliance_state="clear")
+    assert before != after
+
+
 @pytest.mark.django_db
 def test_assignment_illegal_skip_and_terminal(api, two_users):
     a, b, ta, tb, load = two_users

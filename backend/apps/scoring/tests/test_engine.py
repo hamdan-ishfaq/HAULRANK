@@ -118,3 +118,42 @@ def test_expensive_diesel_lowers_fuel_score_relative():
     pricey = rank_loads(truck, [_load(1), _load(2, rate_usd=400)], diesel_usd_per_gal=6.0)
     # relative ordering of fuel factor: higher rate load should still win, engine runs both
     assert len(cheap) == 2 and len(pricey) == 2
+
+
+def _north_of(truck: TruckInput, miles: float) -> float:
+    """Latitude that sits `miles` due north of the truck (about 69 mi per degree)."""
+    return truck.lat + miles / 69.09
+
+
+def test_diesel_price_can_flip_ranking_when_empty_miles_differ():
+    # Same loaded miles. A pays less per mile but has a short empty drive;
+    # B pays more per mile but has a long empty drive. Fuel for empty miles
+    # is spread over paid miles, so expensive diesel should put A first.
+    truck = _truck(mpg=6.5, lat=32.7767, lon=-96.7970)
+    loads = [
+        _load(
+            1,
+            origin_lat=_north_of(truck, 20),
+            origin_lon=truck.lon,
+            miles=500.0,
+            rate_usd=2.50 * 500,
+        ),
+        _load(
+            2,
+            origin_lat=_north_of(truck, 100),
+            origin_lon=truck.lon,
+            miles=500.0,
+            rate_usd=2.62 * 500,
+        ),
+    ]
+    cheap = rank_loads(truck, loads, diesel_usd_per_gal=3.0)
+    pricey = rank_loads(truck, loads, diesel_usd_per_gal=6.0)
+    assert [r.load_id for r in cheap] == [2, 1]
+    assert [r.load_id for r in pricey] == [1, 2]
+
+
+def test_zero_loaded_miles_is_excluded_without_error():
+    truck = _truck()
+    loads = [_load(1, miles=0.0), _load(2)]
+    ranked = rank_loads(truck, loads, diesel_usd_per_gal=3.8)
+    assert [r.load_id for r in ranked] == [2]
