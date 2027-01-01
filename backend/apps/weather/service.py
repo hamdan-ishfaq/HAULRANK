@@ -1,24 +1,31 @@
 """Attach weather risk to ranked rows. Reads the cache only; never calls a provider.
 
 A row whose route is not cached yet gets weather_status "pending". Missing
-routes are refreshed by a Celery task when WEATHER_REFRESH_ASYNC is on (needs
-a worker). Without a worker the row simply stays pending, so a ranking never
-waits for an outside service.
+routes are refreshed outside the request: by a Celery task when
+WEATHER_REFRESH_ASYNC is on (needs a worker), otherwise by a small thread pool
+in this process when WEATHER_REFRESH_THREADS is on (the free host has no
+worker). A ranking never waits for an outside service.
 """
 
 from __future__ import annotations
 
 import logging
+import threading
+from concurrent.futures import ThreadPoolExecutor
 
 from django.conf import settings
 from django.core.cache import cache
 
-from integrations.openweather import WeatherRisk, route_cache_key
+from integrations.openweather import WeatherRisk, assess_route, route_cache_key
 
 logger = logging.getLogger("haulrank.weather")
 
 PENDING_MARK_TTL = 300  # seconds before a missing route may be queued again
 PENDING_REASON = "Weather not available yet"
+MAX_THREAD_JOBS = 50  # one page of results; more is left for the next ranking
+
+_pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="weather")
+_slots = threading.BoundedSemaphore(MAX_THREAD_JOBS)
 
 
 def _route(row: dict) -> tuple[float, float, float, float]:
@@ -33,19 +40,47 @@ def _read_cache(keys: list[str]) -> dict:
         return {}
 
 
-def _queue_refresh(routes: list[tuple[float, float, float, float]]) -> None:
-    if not getattr(settings, "WEATHER_REFRESH_ASYNC", False):
-        return
-    from apps.weather.tasks import refresh_route_weather
+def _run_in_thread(route: tuple[float, float, float, float]) -> None:
+    try:
+        assess_route(*route)  # fills the shared cache itself
+    except Exception as exc:
+        logger.warning("weather refresh failed: %s", exc)
+    finally:
+        _slots.release()
 
+
+def _start(route: tuple[float, float, float, float]) -> None:
+    if settings.WEATHER_REFRESH_ASYNC:
+        from apps.weather.tasks import refresh_route_weather
+
+        try:
+            refresh_route_weather.apply_async(args=list(route), retry=False)
+        except Exception as exc:
+            logger.warning("weather refresh not queued: %s", exc)
+        return
+    try:
+        _pool.submit(_run_in_thread, route)
+    except RuntimeError:  # the process is shutting down
+        _slots.release()
+
+
+def _queue_refresh(routes: list[tuple[float, float, float, float]]) -> None:
+    if not (settings.WEATHER_REFRESH_ASYNC or settings.WEATHER_REFRESH_THREADS):
+        return
     for route in routes:
+        if not settings.WEATHER_REFRESH_ASYNC and not _slots.acquire(blocking=False):
+            return  # enough lookups are waiting already
         key = route_cache_key(*route)
         try:
             # cache.add is atomic: only the first request queues a given route.
-            if cache.add(f"wx-pending:{key}", 1, PENDING_MARK_TTL):
-                refresh_route_weather.apply_async(args=list(route), retry=False)
+            first = cache.add(f"wx-pending:{key}", 1, PENDING_MARK_TTL)
         except Exception as exc:
             logger.warning("weather refresh not queued for %s: %s", key, exc)
+            first = False
+        if first:
+            _start(route)
+        elif not settings.WEATHER_REFRESH_ASYNC:
+            _slots.release()
 
 
 def annotate_weather(rows: list[dict], *, demo_load_id: int | None = None) -> list[dict]:

@@ -58,6 +58,9 @@ LOGGING = {
     },
 }
 
+# The free host runs no Celery worker, so the API refreshes weather itself.
+WEATHER_REFRESH_THREADS = env.bool("WEATHER_REFRESH_THREADS", default=True)  # noqa: F405
+
 # Optional Sentry — set SENTRY_DSN on Render to enable crash/tracing emails.
 _sentry_dsn = env("SENTRY_DSN", default="")  # noqa: F405
 if _sentry_dsn:

@@ -166,6 +166,8 @@ WEATHER_DEMO = env.bool("WEATHER_DEMO", default=False)
 # Weather is never fetched inside a ranking request. Set to 1 only when a Celery
 # worker runs (it refreshes missing routes in the background).
 WEATHER_REFRESH_ASYNC = env.bool("WEATHER_REFRESH_ASYNC", default=False)
+# Without a worker: refresh in a few background threads of the API process.
+WEATHER_REFRESH_THREADS = env.bool("WEATHER_REFRESH_THREADS", default=False)
 
 # Scoring defaults
 AVG_SPEED_MPH = 55.0

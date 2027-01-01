@@ -47,8 +47,9 @@ any of the top five outbound drop-offs. The pair logic is unchanged and gets tha
 Weather is never fetched during a ranking. `annotate_weather` reads the cache for the rows on
 the returned page. Missing routes get `weather_status: "pending"`. When
 `WEATHER_REFRESH_ASYNC=1` and a Celery worker runs, missing routes are refreshed in the
-background (`apps/weather/tasks.py`), with one queued task per route per 5 minutes. Free hosts
-without a worker simply show "Weather not available yet".
+background (`apps/weather/tasks.py`), with one queued task per route per 5 minutes. Without a
+worker (the free host), a few background threads of the API process do it
+(`WEATHER_REFRESH_THREADS`, on in production), so the next ranking has the weather.
 
 The response is paged: 50 rows by default (`limit`, max 200, and `offset`), in the engine's
 stable order `(-overall, load_id)`. Ranks are global, so page two continues at 51. The cache
