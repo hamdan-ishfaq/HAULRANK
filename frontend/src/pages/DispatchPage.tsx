@@ -19,7 +19,7 @@ import { DataGrid } from "@mui/x-data-grid";
 import type { GridColDef } from "@mui/x-data-grid";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ApiError, api } from "../api/client";
+import { ApiError, api, logout } from "../api/client";
 import type {
   Assignment,
   RankResponse,
@@ -341,7 +341,7 @@ export default function DispatchPage() {
           <Button
             color="inherit"
             onClick={() => {
-              localStorage.clear();
+              void logout();
               nav("/login");
             }}
           >
