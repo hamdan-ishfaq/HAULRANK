@@ -1,54 +1,68 @@
-"""OpenRouter chat completion — OpenAI-compatible, cheap default model."""
+"""Chat completions from Groq or OpenRouter. Both speak the OpenAI format."""
 
 from __future__ import annotations
 
 import json
 from collections.abc import Callable
-from typing import Any
+from typing import Any, NamedTuple
 
 import httpx
 from django.conf import settings
 
+GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
-DEFAULT_MODEL = "openai/gpt-4o-mini"
 
 
-def _api_key() -> str:
-    return (
-        getattr(settings, "OPENROUTER_API_KEY", "")
-        or getattr(settings, "GROQ_API_KEY", "")
-        or ""
+class ModelBusy(Exception):
+    """The provider's rate limit is reached. Trying again later helps."""
+
+
+class Provider(NamedTuple):
+    url: str
+    key: str
+    model: str
+    extra: dict[str, Any]
+
+
+def provider() -> Provider:
+    """Groq when it has a key, else OpenRouter. A key only ever goes to the company that issued it."""
+    groq, openrouter = settings.GROQ_API_KEY, settings.OPENROUTER_API_KEY
+    if openrouter.startswith("gsk_"):  # a Groq key saved under the older variable name
+        groq, openrouter = groq or openrouter, ""
+    if groq:
+        # gpt-oss models reason first; "low" keeps answers quick and inside the free quota.
+        extra = {"reasoning_effort": "low"} if "gpt-oss" in settings.GROQ_MODEL else {}
+        return Provider(GROQ_URL, groq, settings.GROQ_MODEL, extra)
+    if openrouter:
+        return Provider(OPENROUTER_URL, openrouter, settings.OPENROUTER_MODEL, {})
+    raise RuntimeError("No language model key set (GROQ_API_KEY or OPENROUTER_API_KEY)")
+
+
+def _chat(client: httpx.Client, target: Provider, **payload: Any) -> dict[str, Any]:
+    """One chat completion. Returns the model's message."""
+    resp = client.post(
+        target.url,
+        headers={"Authorization": f"Bearer {target.key}"},
+        json={"model": target.model, "temperature": 0.2, **target.extra, **payload},
     )
-
-
-def _headers() -> dict[str, str]:
-    return {
-        "Authorization": f"Bearer {_api_key()}",
-        "Content-Type": "application/json",
-        "HTTP-Referer": "https://github.com/hamdan-ishfaq/HAULRANK",
-        "X-Title": "HaulRank",
-    }
+    if resp.status_code == 429:
+        raise ModelBusy("The language model is busy. Try again in a minute.")
+    resp.raise_for_status()
+    return resp.json()["choices"][0]["message"]
 
 
 def complete(system: str, user: str) -> str:
-    key = _api_key()
-    if not key:
-        raise RuntimeError("OPENROUTER_API_KEY not set")
-
-    model = getattr(settings, "OPENROUTER_MODEL", "") or DEFAULT_MODEL
-    payload = {
-        "model": model,
-        "temperature": 0.2,
-        "messages": [
-            {"role": "system", "content": system},
-            {"role": "user", "content": user},
-        ],
-    }
+    target = provider()
     with httpx.Client(timeout=12.0) as client:
-        resp = client.post(OPENROUTER_URL, headers=_headers(), json=payload)
-        resp.raise_for_status()
-        data = resp.json()
-    return data["choices"][0]["message"]["content"].strip()
+        message = _chat(
+            client,
+            target,
+            messages=[
+                {"role": "system", "content": system},
+                {"role": "user", "content": user},
+            ],
+        )
+    return (message.get("content") or "").strip()
 
 
 def complete_with_tools(
@@ -60,11 +74,7 @@ def complete_with_tools(
     max_rounds: int = 3,
 ) -> tuple[str, list[str], list[dict[str, Any]]]:
     """OpenAI-compatible tool loop (no LangGraph). Returns narration, tools_called, results."""
-    key = _api_key()
-    if not key:
-        raise RuntimeError("OPENROUTER_API_KEY not set")
-
-    model = getattr(settings, "OPENROUTER_MODEL", "") or DEFAULT_MODEL
+    target = provider()
     messages: list[dict[str, Any]] = [
         {"role": "system", "content": system},
         {"role": "user", "content": user},
@@ -74,17 +84,7 @@ def complete_with_tools(
 
     with httpx.Client(timeout=20.0) as client:
         for _ in range(max_rounds):
-            payload = {
-                "model": model,
-                "temperature": 0.2,
-                "messages": messages,
-                "tools": tools,
-                "tool_choice": "auto",
-            }
-            resp = client.post(OPENROUTER_URL, headers=_headers(), json=payload)
-            resp.raise_for_status()
-            data = resp.json()
-            msg = data["choices"][0]["message"]
+            msg = _chat(client, target, messages=messages, tools=tools, tool_choice="auto")
             tool_calls = msg.get("tool_calls") or []
             if not tool_calls:
                 return (msg.get("content") or "").strip(), tools_called, tool_results

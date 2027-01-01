@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from apps.backhaul.engine import best_chain_for_top_outbounds
-from apps.copilot.service import apply_filters, _normalize_filters
+from apps.copilot.service import _normalize_filters, apply_filters, trip_facts
 from apps.fleet_opt.engine import run_optimize
 from apps.scoring.engine import LoadInput, TruckInput, rank_loads
 
@@ -59,7 +59,9 @@ TOOL_SYSTEM = (
     "You are a dispatcher copilot. Call tools to get deterministic ranking or fleet "
     "optimization results. Narrate ONLY tool JSON — never invent load IDs, rates, or "
     "feasibility. Prefer optimize_fleet for whole-fleet assignment; rank_loads for "
-    "single-truck search."
+    "single-truck search. Answer in at most four short sentences of plain text, for a "
+    "dispatcher: which truck takes which load. Write 'truck 1' and 'load 12'. No scores, "
+    "markdown, solver names or technical words."
 )
 
 
@@ -104,15 +106,7 @@ def make_tool_executor(
                     }
                     for r in ranked
                 ],
-                "best_pair": (
-                    {
-                        "outbound_id": pair.outbound_id,
-                        "return_id": pair.return_id,
-                        "combined_score": pair.combined_score,
-                    }
-                    if pair
-                    else None
-                ),
+                "best_pair": trip_facts(pair),
                 "constraints_summary": [
                     "equipment match",
                     "HOS feasibility",

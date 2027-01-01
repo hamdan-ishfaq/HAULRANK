@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 from datetime import datetime
 from typing import Any
 
-from apps.backhaul.engine import best_chain_for_top_outbounds
+from apps.backhaul.engine import TripPair, best_chain_for_top_outbounds
 from apps.scoring.engine import LoadInput, TruckInput, rank_loads
 from integrations import llm_client
+
+logger = logging.getLogger("haulrank.copilot")
 
 FILTER_KEYS = {"dest_region", "deadline", "min_net", "equipment", "prefer_backhaul"}
 
@@ -37,8 +40,12 @@ PARSE_SYSTEM = (
 )
 
 NARRATE_SYSTEM = (
-    "Narrate the ranking results for a dispatcher. Use ONLY the provided JSON. "
-    "Do not invent loads, rates, or scores. Short paragraph."
+    "Tell a dispatcher which load to take and why, in at most three short sentences of plain text. "
+    "Use ONLY the provided JSON and do not invent loads or numbers. Loads are listed best first. "
+    "Talk about pay, money left after fuel and empty miles, in whole dollars and miles. "
+    "Write loads as 'load 12'. No scores, markdown, symbols or technical words. "
+    "If best_round_trip is given, recommend that pair: the load out, then the load back. "
+    "If there are no loads, say that none match and suggest a lower minimum pay or another destination."
 )
 
 _LOAD_ID_RE = re.compile(
@@ -124,22 +131,40 @@ def _extract_load_ids(text: str) -> set[int]:
     return found
 
 
+def trip_facts(pair: TripPair | None) -> dict[str, Any] | None:
+    """A round trip with its own totals, for the answer and the model."""
+    if pair is None:
+        return None
+    return {
+        "outbound_id": pair.outbound_id,
+        "return_id": pair.return_id,
+        "combined_score": pair.combined_score,
+        "pays_usd": pair.total_rate_usd,
+        "left_after_fuel_usd": round(pair.combined_score * pair.total_hours, 2),
+        "empty_miles": round(pair.total_deadhead_miles, 1),
+    }
+
+
 def _template_narration(engine_payload: dict[str, Any]) -> str:
     results = engine_payload.get("results") or []
     if not results:
         return "No loads matched the filters against the scoring engine."
     parts = []
     for row in results[:3]:
-        parts.append(
-            f"Load {row['load_id']} scores {row['overall']:.3f} "
-            f"(${row['rate_per_mile']:.2f} a mile, {row['deadhead_miles']:.0f} empty miles)"
-        )
-    text = "Top matches from the engine: " + "; ".join(parts) + "."
+        if "left_after_fuel_usd" in row:
+            parts.append(
+                f"load {row['load_id']} pays ${row['pays_usd']:,.0f} and leaves ${row['left_after_fuel_usd']:,.0f} "
+                f"after fuel, with {row['deadhead_miles']:.0f} empty miles"
+            )
+        else:
+            parts.append(f"load {row['load_id']}")
+    text = "Best loads first: " + "; ".join(parts) + "."
     pair = engine_payload.get("best_pair")
     if pair:
         text += (
-            f" Best pair: outbound {pair['outbound_id']} + return {pair['return_id']} "
-            f"(combined {pair['combined_score']:.2f} USD per driving hour after fuel)."
+            f" Best round trip: load {pair['outbound_id']} out and load {pair['return_id']} back. Together they pay "
+            f"${pair['pays_usd']:,.0f} and leave ${pair['left_after_fuel_usd']:,.0f} after fuel, "
+            f"with {pair['empty_miles']:.0f} empty miles."
         )
     return text
 
@@ -297,9 +322,13 @@ def run_copilot(
             if force_tools:
                 raise
 
+    # Loads on the road are only here for the fleet plan, which keeps them where they are.
+    on_the_road = {load_id for _, load_id in locked_pairs or []}
+    loads = [load for load in loads if load.id not in on_the_road]
     filters = parse_filters(message)
     filtered = apply_filters(loads, filters)
     ranked = rank_loads(truck, filtered, diesel)[:10]
+    by_id = {load.id: load for load in filtered}
     pair = None
     if (
         filters.get("prefer_backhaul")
@@ -316,20 +345,48 @@ def run_copilot(
                 "overall": r.overall,
                 "rate_per_mile": r.rate_per_mile,
                 "deadhead_miles": r.deadhead_miles,
+                "pays_usd": by_id[r.load_id].rate_usd,
+                "left_after_fuel_usd": round(
+                    by_id[r.load_id].rate_usd
+                    - diesel / truck.mpg * (by_id[r.load_id].miles + r.deadhead_miles),
+                    2,
+                ),
             }
             for r in ranked
         ],
-        "best_pair": (
-            {
-                "outbound_id": pair.outbound_id,
-                "return_id": pair.return_id,
-                "combined_score": pair.combined_score,
-            }
-            if pair
-            else None
-        ),
+        "best_pair": trip_facts(pair),
     }
-    raw_narration = llm_client.complete(NARRATE_SYSTEM, json.dumps(engine_payload))
+    # The model sees what it may talk about: the top loads in money, without internal scores.
+    facts = {
+        "minimum_pay_usd": filters.get("min_net"),
+        "loads_found": len(ranked),
+        "loads": [
+            {
+                "load": row["load_id"],
+                "pays_usd": round(row["pays_usd"]),
+                "left_after_fuel_usd": round(row["left_after_fuel_usd"]),
+                "empty_miles": round(row["deadhead_miles"]),
+            }
+            for row in engine_payload["results"][:3]
+        ],
+    }
+    if trip := engine_payload["best_pair"]:
+        # Only the trip's own totals: a load's empty miles differ once it follows another load.
+        facts = {
+            "best_round_trip": {
+                "load_out": trip["outbound_id"],
+                "load_back": trip["return_id"],
+                "together_pay_usd": round(trip["pays_usd"]),
+                "together_left_after_fuel_usd": round(trip["left_after_fuel_usd"]),
+                "together_empty_miles": round(trip["empty_miles"]),
+            }
+        }
+    try:
+        raw_narration = llm_client.complete(NARRATE_SYSTEM, json.dumps(facts))
+    except Exception:
+        # The ranking is done and does not need the model, so show it in our own words.
+        logger.warning("copilot narration failed, using the template", exc_info=True)
+        raw_narration = _template_narration(engine_payload)
     allowed = {r.load_id for r in ranked}
     if pair:
         allowed.update({pair.outbound_id, pair.return_id})

@@ -18,7 +18,8 @@ Optional later:
 
 | Key | Status |
 |-----|--------|
-| `OPENROUTER_API_KEY` | Required for Explain + Copilot |
+| `GROQ_API_KEY` | Language model for explanations and the copilot (free plan, limited per minute) |
+| `OPENROUTER_API_KEY` | Used instead when there is no Groq key |
 | `EIA_API_KEY` | Optional; live diesel $. Without it → $3.80 fallback |
 | `OPENWEATHER_API_KEY` | Optional backup; Open-Meteo is primary |
 
