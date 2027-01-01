@@ -17,7 +17,7 @@ import {
 } from "@mui/material";
 import { DataGrid } from "@mui/x-data-grid";
 import type { GridColDef } from "@mui/x-data-grid";
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ApiError, api, logout } from "../api/client";
 import type {
@@ -27,6 +27,8 @@ import type {
   Truck,
 } from "../api/client";
 import AssignmentBoard from "../components/AssignmentBoard";
+
+const TrackingPanel = lazy(() => import("../tracking/TrackingPanel"));
 
 const NEXT: Record<string, string | null> = {
   offered: "accepted",
@@ -135,6 +137,19 @@ export default function DispatchPage() {
     try {
       const data = await api.rank(Number(truckId));
       setRank(data);
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function loadMore() {
+    if (truckId === "" || rank?.next_offset == null) return;
+    setBusy(true);
+    try {
+      const next = await api.rank(Number(truckId), rank.next_offset);
+      setRank((prev) => prev && { ...prev, results: [...prev.results, ...next.results], next_offset: next.next_offset, total: next.total });
     } catch (e) {
       setError(String(e));
     } finally {
@@ -435,6 +450,11 @@ export default function DispatchPage() {
             initialState={{ pagination: { paginationModel: { pageSize: 10 } } }}
           />
         </Box>
+        {rank?.next_offset != null && (
+          <Button variant="outlined" onClick={loadMore} disabled={busy} sx={{ mb: 2 }}>
+            Load more ({rank.results.length} of {rank.total})
+          </Button>
+        )}
 
         <Collapse in={expanded != null}>
           <Box mb={3} p={2} bgcolor="background.paper" borderRadius={1} border="1px solid #e0e0e0">
@@ -551,6 +571,12 @@ export default function DispatchPage() {
           Assignments
         </Typography>
         <AssignmentBoard items={assignments} onAdvance={advance} />
+
+        <Box mt={3}>
+          <Suspense fallback={<LinearProgress />}>
+            <TrackingPanel />
+          </Suspense>
+        </Box>
       </Box>
     </Box>
   );

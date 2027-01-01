@@ -16,7 +16,7 @@ WEIGHTS = {
 }
 AVG_SPEED_MPH = 55.0
 # Bump when the scoring math changes so cached rank results are not reused.
-ENGINE_VERSION = "2"
+ENGINE_VERSION = "3"
 
 
 @dataclass(frozen=True)

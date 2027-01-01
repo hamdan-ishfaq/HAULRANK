@@ -26,4 +26,5 @@ urlpatterns = [
     path("api/", include("apps.fleet_opt.urls")),
     path("api/", include("apps.analytics.urls")),
     path("api/", include("apps.compliance.urls")),
+    path("api/", include("apps.tracking.urls")),
 ]

@@ -175,6 +175,7 @@ export type RankResult = {
   deadhead_miles: number;
   rate_per_mile: number;
   weather_risk?: boolean;
+  weather_status?: string;
   weather_reason?: string;
   overall_adjusted?: number;
   rate_benchmark?: { z_score: number; flag: string; lane_avg: number };
@@ -187,6 +188,9 @@ export type RankResponse = {
   diesel_usd_per_gal: number;
   compliance_state?: string;
   results: RankResult[];
+  total?: number;
+  offset?: number;
+  next_offset?: number | null;
   best_single: RankResult | null;
   best_pair: {
     outbound_id: number;
@@ -206,10 +210,31 @@ export type Assignment = {
   status_history: { status: string; at: string; by?: string }[];
 };
 
+export type TrackedTruck = {
+  truck: number;
+  position: {
+    latitude: number;
+    longitude: number;
+    recorded_at: string;
+    received_at: string;
+    simulated: boolean;
+    age_seconds: number;
+  } | null;
+  assignment: {
+    id: number;
+    status: "accepted" | "dispatched";
+    dest_lat: number;
+    dest_lon: number;
+    distance_to_dest_mi: number | null;
+    eta: string | null;
+    suggest_delivered: boolean;
+  } | null;
+};
+
 export const api = {
   trucks: () => req<Truck[]>("/api/trucks/"),
-  rank: (truckId: number) =>
-    req<RankResponse>(`/api/rank/?truck_id=${truckId}`, { method: "POST" }),
+  rank: (truckId: number, offset = 0) =>
+    req<RankResponse>(`/api/rank/?truck_id=${truckId}&offset=${offset}`, { method: "POST" }),
   explain: (scoreRunId: number, loadId?: number) =>
     req<{
       score_run_id: number;
@@ -234,6 +259,7 @@ export const api = {
       body: JSON.stringify({ truck_id: truckId, message }),
     }),
   assignments: () => req<Assignment[]>("/api/assignments/"),
+  trackedTrucks: () => req<{ trucks: TrackedTruck[] }>("/api/tracking/trucks/"),
   createAssignment: (load: number, truck: number) =>
     req<Assignment>("/api/assignments/", {
       method: "POST",

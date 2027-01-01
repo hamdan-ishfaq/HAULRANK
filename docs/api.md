@@ -9,7 +9,7 @@
 | `/api/auth/logout/` | POST | no | Blacklist a refresh token |
 | `/api/trucks/` | CRUD | yes | Fleet (+ driver reliability) |
 | `/api/loads/` | CRUD | yes | Load board |
-| `/api/rank/?truck_id=` | POST | yes | Rank loads; `best_single`; optional `best_pair` |
+| `/api/rank/?truck_id=&limit=&offset=` | POST | yes | Rank loads, 50 per page (`limit` max 200); `total`, `next_offset`; `best_single`; optional `best_pair` |
 | `/api/rank/{id}/explain/` | POST | yes | Top-3 grounded explain |
 | `/api/assignments/` | GET/POST/PATCH | yes | Assignment chain |
 | `/api/assignments/{id}/history/` | GET | yes | Audit trail |
@@ -18,6 +18,8 @@
 | `/api/analytics/summary/` | GET | yes | Fleet KPIs |
 
 `POST /api/assignments/` returns 409 `{"detail": "This load was just taken", "code": "load_already_taken"}` when another dispatcher's offer won the same load at the same moment. A load that is already taken when the request starts gets 400 instead.
+
+Rank pages: `results` holds `limit` rows from `offset`. `next_offset` is null on the last page. Rows carry `weather_status`: `clear`, `severe`, `unavailable`, or `pending` (weather not cached yet; never blocks the ranking).
 
 `best_pair.combined_score` = net USD/hour. Returned only when it beats the top single on that same metric.
 

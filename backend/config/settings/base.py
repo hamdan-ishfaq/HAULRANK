@@ -41,6 +41,7 @@ INSTALLED_APPS = [
     "apps.rates",
     "apps.analytics",
     "apps.compliance",
+    "apps.tracking",
     "seed",
 ]
 
@@ -162,6 +163,11 @@ OPENROUTER_MODEL = env("OPENROUTER_MODEL", default="openai/gpt-4o-mini")
 GROQ_API_KEY = OPENROUTER_API_KEY  # legacy alias for older env files
 OPENWEATHER_API_KEY = env("OPENWEATHER_API_KEY", default="")
 WEATHER_DEMO = env.bool("WEATHER_DEMO", default=False)
+# Weather is never fetched inside a ranking request. Set to 1 only when a Celery
+# worker runs (it refreshes missing routes in the background).
+WEATHER_REFRESH_ASYNC = env.bool("WEATHER_REFRESH_ASYNC", default=False)
+# Without a worker: refresh in a few background threads of the API process.
+WEATHER_REFRESH_THREADS = env.bool("WEATHER_REFRESH_THREADS", default=False)
 
 # Scoring defaults
 AVG_SPEED_MPH = 55.0
@@ -172,9 +178,17 @@ FALLBACK_DIESEL_USD_PER_GAL = 3.80
 CELERY_BROKER_URL = _redis_url or env("CELERY_BROKER_URL", default="redis://localhost:6379/0")
 CELERY_RESULT_BACKEND = env("CELERY_RESULT_BACKEND", default=CELERY_BROKER_URL)
 CELERY_TASK_ALWAYS_EAGER = env.bool("CELERY_TASK_ALWAYS_EAGER", default=False)
+# Fail fast when Redis is down: a ranking must not wait on the broker.
+CELERY_BROKER_CONNECTION_TIMEOUT = 1
 CELERY_BEAT_SCHEDULE = {
     "poll-compliance-every-15m": {
         "task": "apps.compliance.tasks.poll_compliance",
         "schedule": 900.0,  # seconds; crontab needs celery.schedules if preferred
+    },
+    # Truck positions are personal data: keep 30 days. Delete the beat entry
+    # to stop it; the command `python manage.py prune_positions` does the same.
+    "prune-truck-positions-daily": {
+        "task": "apps.tracking.tasks.prune_positions",
+        "schedule": 86400.0,
     },
 }
