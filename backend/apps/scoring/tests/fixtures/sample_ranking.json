@@ -1,0 +1,390 @@
+[
+ {
+  "name": "start page default",
+  "truck": {
+   "lat": 32.7767,
+   "lon": -96.797,
+   "mpg": 6.5,
+   "hours": 14,
+   "preferred": [],
+   "noGo": []
+  },
+  "diesel": 3.8,
+  "loads": [
+   {
+    "id": 1,
+    "originLat": 35.4676,
+    "originLon": -97.5164,
+    "market": "sample",
+    "miles": 450,
+    "rate": 1450,
+    "transitHours": 8.2
+   },
+   {
+    "id": 2,
+    "originLat": 32.7767,
+    "originLon": -96.797,
+    "market": "sample",
+    "miles": 350,
+    "rate": 1350,
+    "transitHours": 6.4
+   },
+   {
+    "id": 3,
+    "originLat": 30.2672,
+    "originLon": -97.7431,
+    "market": "sample",
+    "miles": 240,
+    "rate": 450,
+    "transitHours": 4.4
+   }
+  ],
+  "expected": [
+   {
+    "id": 2,
+    "score": 1.0,
+    "emptyMiles": 0.0
+   },
+   {
+    "id": 1,
+    "score": 0.5811595725146794,
+    "emptyMiles": 190.42245794646274
+   },
+   {
+    "id": 3,
+    "score": 0.2608962893403318,
+    "emptyMiles": 182.12286515173543
+   }
+  ]
+ },
+ {
+  "name": "truck in Oklahoma City",
+  "truck": {
+   "lat": 35.4676,
+   "lon": -97.5164,
+   "mpg": 6.5,
+   "hours": 14,
+   "preferred": [],
+   "noGo": []
+  },
+  "diesel": 3.8,
+  "loads": [
+   {
+    "id": 1,
+    "originLat": 35.4676,
+    "originLon": -97.5164,
+    "market": "sample",
+    "miles": 450,
+    "rate": 1450,
+    "transitHours": 8.2
+   },
+   {
+    "id": 2,
+    "originLat": 32.7767,
+    "originLon": -96.797,
+    "market": "sample",
+    "miles": 350,
+    "rate": 1350,
+    "transitHours": 6.4
+   },
+   {
+    "id": 3,
+    "originLat": 30.2672,
+    "originLon": -97.7431,
+    "market": "sample",
+    "miles": 240,
+    "rate": 450,
+    "transitHours": 4.4
+   }
+  ],
+  "expected": [
+   {
+    "id": 1,
+    "score": 0.8789541076226516,
+    "emptyMiles": 0.0
+   },
+   {
+    "id": 2,
+    "score": 0.8675993785500704,
+    "emptyMiles": 190.42245794646274
+   },
+   {
+    "id": 3,
+    "score": 0.25,
+    "emptyMiles": 359.5573341369765
+   }
+  ]
+ },
+ {
+  "name": "truck in Austin, dear diesel",
+  "truck": {
+   "lat": 30.2672,
+   "lon": -97.7431,
+   "mpg": 6.5,
+   "hours": 14,
+   "preferred": [],
+   "noGo": []
+  },
+  "diesel": 6.5,
+  "loads": [
+   {
+    "id": 1,
+    "originLat": 35.4676,
+    "originLon": -97.5164,
+    "market": "sample",
+    "miles": 450,
+    "rate": 1450,
+    "transitHours": 8.2
+   },
+   {
+    "id": 2,
+    "originLat": 32.7767,
+    "originLon": -96.797,
+    "market": "sample",
+    "miles": 350,
+    "rate": 1350,
+    "transitHours": 6.4
+   },
+   {
+    "id": 3,
+    "originLat": 30.2672,
+    "originLon": -97.7431,
+    "market": "sample",
+    "miles": 240,
+    "rate": 450,
+    "transitHours": 4.4
+   }
+  ],
+  "expected": [
+   {
+    "id": 2,
+    "score": 0.75,
+    "emptyMiles": 182.12286515173543
+   },
+   {
+    "id": 3,
+    "score": 0.5,
+    "emptyMiles": 0.0
+   }
+  ]
+ },
+ {
+  "name": "short on hours",
+  "truck": {
+   "lat": 32.7767,
+   "lon": -96.797,
+   "mpg": 6.5,
+   "hours": 9,
+   "preferred": [],
+   "noGo": []
+  },
+  "diesel": 3.8,
+  "loads": [
+   {
+    "id": 1,
+    "originLat": 35.4676,
+    "originLon": -97.5164,
+    "market": "sample",
+    "miles": 450,
+    "rate": 1450,
+    "transitHours": 8.2
+   },
+   {
+    "id": 2,
+    "originLat": 32.7767,
+    "originLon": -96.797,
+    "market": "sample",
+    "miles": 350,
+    "rate": 1350,
+    "transitHours": 6.4
+   },
+   {
+    "id": 3,
+    "originLat": 30.2672,
+    "originLon": -97.7431,
+    "market": "sample",
+    "miles": 240,
+    "rate": 450,
+    "transitHours": 4.4
+   }
+  ],
+  "expected": [
+   {
+    "id": 2,
+    "score": 1.0,
+    "emptyMiles": 0.0
+   },
+   {
+    "id": 3,
+    "score": 0.25,
+    "emptyMiles": 182.12286515173543
+   }
+  ]
+ },
+ {
+  "name": "one load fits",
+  "truck": {
+   "lat": 32.7767,
+   "lon": -96.797,
+   "mpg": 6.5,
+   "hours": 7,
+   "preferred": [],
+   "noGo": []
+  },
+  "diesel": 3.8,
+  "loads": [
+   {
+    "id": 1,
+    "originLat": 35.4676,
+    "originLon": -97.5164,
+    "market": "sample",
+    "miles": 450,
+    "rate": 1450,
+    "transitHours": 8.2
+   },
+   {
+    "id": 2,
+    "originLat": 32.7767,
+    "originLon": -96.797,
+    "market": "sample",
+    "miles": 350,
+    "rate": 1350,
+    "transitHours": 6.4
+   },
+   {
+    "id": 3,
+    "originLat": 30.2672,
+    "originLon": -97.7431,
+    "market": "sample",
+    "miles": 240,
+    "rate": 450,
+    "transitHours": 4.4
+   }
+  ],
+  "expected": [
+   {
+    "id": 2,
+    "score": 0.75,
+    "emptyMiles": 0.0
+   }
+  ]
+ },
+ {
+  "name": "nothing fits",
+  "truck": {
+   "lat": 32.7767,
+   "lon": -96.797,
+   "mpg": 6.5,
+   "hours": 4,
+   "preferred": [],
+   "noGo": []
+  },
+  "diesel": 3.8,
+  "loads": [
+   {
+    "id": 1,
+    "originLat": 35.4676,
+    "originLon": -97.5164,
+    "market": "sample",
+    "miles": 450,
+    "rate": 1450,
+    "transitHours": 8.2
+   },
+   {
+    "id": 2,
+    "originLat": 32.7767,
+    "originLon": -96.797,
+    "market": "sample",
+    "miles": 350,
+    "rate": 1350,
+    "transitHours": 6.4
+   },
+   {
+    "id": 3,
+    "originLat": 30.2672,
+    "originLon": -97.7431,
+    "market": "sample",
+    "miles": 240,
+    "rate": 450,
+    "transitHours": 4.4
+   }
+  ],
+  "expected": []
+ },
+ {
+  "name": "preferred and avoided markets",
+  "truck": {
+   "lat": 32.7767,
+   "lon": -96.797,
+   "mpg": 6.5,
+   "hours": 14,
+   "preferred": [
+    "TX"
+   ],
+   "noGo": [
+    "NY"
+   ]
+  },
+  "diesel": 4.2,
+  "loads": [
+   {
+    "id": 1,
+    "originLat": 35.4676,
+    "originLon": -97.5164,
+    "market": "TX",
+    "miles": 520,
+    "rate": 1700,
+    "transitHours": 9.5
+   },
+   {
+    "id": 2,
+    "originLat": 32.7767,
+    "originLon": -96.797,
+    "market": "NY",
+    "miles": 300,
+    "rate": 800,
+    "transitHours": 5.5
+   },
+   {
+    "id": 3,
+    "originLat": 30.2672,
+    "originLon": -97.7431,
+    "market": "OK",
+    "miles": 180,
+    "rate": 620,
+    "transitHours": 3.3
+   },
+   {
+    "id": 4,
+    "originLat": 29.7604,
+    "originLon": -95.3698,
+    "market": "TX",
+    "miles": 400,
+    "rate": 1100,
+    "transitHours": 7.3
+   }
+  ],
+  "expected": [
+   {
+    "id": 1,
+    "score": 0.7206485225048497,
+    "emptyMiles": 190.42245794646274
+   },
+   {
+    "id": 3,
+    "score": 0.6725274590586451,
+    "emptyMiles": 182.12286515173543
+   },
+   {
+    "id": 2,
+    "score": 0.48666047060780393,
+    "emptyMiles": 0.0
+   },
+   {
+    "id": 4,
+    "score": 0.2821428571428572,
+    "emptyMiles": 224.79966859291602
+   }
+  ]
+ }
+]

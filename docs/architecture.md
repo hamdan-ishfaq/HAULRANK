@@ -1,7 +1,7 @@
 # Architecture
 
 ```
-React (Vite/MUI) → Django/DRF → Postgres
+React (Vite, TanStack Query) → Django/DRF → Postgres
                       ↓
                Scoring engine (pure Python)
                       ↓

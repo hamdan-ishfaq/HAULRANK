@@ -58,7 +58,7 @@ async function doRefresh(): Promise<string> {
     });
   } catch {
     // Offline or API down: keep the session, the caller shows the error.
-    throw new ApiError(0, `Cannot reach API at ${API_BASE} to refresh your session.`);
+    throw new ApiError(0, "Cannot reach the server to refresh your session. Check your connection.");
   }
   if (res.ok) {
     const tokens = (await res.json()) as Tokens;
@@ -86,13 +86,8 @@ async function req<T>(path: string, init?: RequestInit, retried = false): Promis
       headers: { ...authHeaders(), ...init?.headers },
     });
   } catch (err) {
-    const msg =
-      err instanceof Error ? err.message : "Network request failed";
     console.error("[HaulRank API] network failure", { url, API_BASE, err });
-    throw new ApiError(
-      0,
-      `Cannot reach API at ${API_BASE} (${msg}). Check VITE_API_BASE and CORS.`,
-    );
+    throw new ApiError(0, "Cannot reach the server. Check your connection and try again.");
   }
   if (res.status === 401 && !retried && !path.startsWith("/api/auth/")) {
     await refreshAccess();
@@ -123,6 +118,7 @@ export async function login(username: string, password: string): Promise<Tokens>
   });
   localStorage.setItem("access", tokens.access);
   localStorage.setItem("refresh", tokens.refresh);
+  localStorage.setItem("user", username);
   return tokens;
 }
 
@@ -174,6 +170,14 @@ export type RankResult = {
   market_preference_score: number;
   deadhead_miles: number;
   rate_per_mile: number;
+  origin_lat: number;
+  origin_lon: number;
+  dest_lat: number;
+  dest_lon: number;
+  dest_market?: string;
+  miles?: number;
+  rate_usd?: number;
+  est_transit_hours?: number;
   weather_risk?: boolean;
   weather_status?: string;
   weather_reason?: string;
@@ -208,6 +212,30 @@ export type Assignment = {
   truck: number;
   status: "offered" | "accepted" | "dispatched" | "delivered";
   status_history: { status: string; at: string; by?: string }[];
+};
+
+export type Load = {
+  id: number;
+  origin_lat: number;
+  origin_lon: number;
+  dest_lat: number;
+  dest_lon: number;
+  dest_market: string;
+  miles: number;
+  rate_usd: number;
+  equipment_type: string;
+};
+
+export type ComplianceSummary = {
+  counts: Record<string, number>;
+  drivers: {
+    truck_id: number;
+    compliance_state: string;
+    compliance_reason: string;
+    reliability_score: number;
+    can_dispatch: boolean;
+    high_value_allowed: boolean;
+  }[];
 };
 
 export type TrackedTruck = {
@@ -258,12 +286,20 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ truck_id: truckId, message }),
     }),
+  load: (id: number) => req<Load>(`/api/loads/${id}/`),
+  compliance: () => req<ComplianceSummary>("/api/compliance/"),
   assignments: () => req<Assignment[]>("/api/assignments/"),
   trackedTrucks: () => req<{ trucks: TrackedTruck[] }>("/api/tracking/trucks/"),
   createAssignment: (load: number, truck: number) =>
     req<Assignment>("/api/assignments/", {
       method: "POST",
       body: JSON.stringify({ load, truck }),
+    }),
+  // Demo account only: writes one position, flagged as simulated.
+  simulateDrive: (assignment: number, progress: number) =>
+    req<{ received: number }>("/api/tracking/simulate/", {
+      method: "POST",
+      body: JSON.stringify({ assignment, progress }),
     }),
   patchAssignment: (id: number, status: string) =>
     req<Assignment>(`/api/assignments/${id}/`, {

@@ -12,6 +12,9 @@ class AssignmentSerializer(serializers.ModelSerializer):
         model = Assignment
         fields = ("id", "load", "truck", "status", "status_history")
         read_only_fields = ("id", "status_history", "status")
+        # validate() below says "Load already assigned"; DRF's automatic check of
+        # the same constraint would answer first with a message about "unique set".
+        validators = []
 
     def validate_truck(self, truck: Truck):
         user = self.context["request"].user

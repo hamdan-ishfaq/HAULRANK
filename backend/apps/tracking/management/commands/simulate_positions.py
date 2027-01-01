@@ -14,7 +14,7 @@ from django.utils import timezone
 
 from apps.assignments.models import Assignment
 from apps.tracking.models import TruckPosition
-from apps.tracking.service import TRACKING_STATUSES
+from apps.tracking.service import TRACKING_STATUSES, simulate_fix
 
 User = get_user_model()
 
@@ -49,21 +49,12 @@ class Command(BaseCommand):
         now = timezone.now()
         written = 0
         for a in assignments:
-            truck, load = a.truck, a.load
             n = opts["steps"]
             rows = []
             for i in range(1, n + 1):
-                f = i / n  # the last fix is exactly at the destination
-                rows.append(
-                    TruckPosition(
-                        truck=truck,
-                        latitude=truck.current_lat + (load.dest_lat - truck.current_lat) * f,
-                        longitude=truck.current_lon + (load.dest_lon - truck.current_lon) * f,
-                        recorded_at=now - timedelta(seconds=(n - i) * opts["interval"]),
-                        simulated=True,
-                    )
-                )
+                # the last fix is exactly at the destination
+                rows.append(simulate_fix(a, i / n, now - timedelta(seconds=(n - i) * opts["interval"])))
             TruckPosition.objects.bulk_create(rows, ignore_conflicts=True)
             written += len(rows)
-            self.stdout.write(f"truck#{truck.id} → load#{load.id}: {len(rows)} simulated fixes")
+            self.stdout.write(f"truck#{a.truck_id} → load#{a.load_id}: {len(rows)} simulated fixes")
         self.stdout.write(self.style.SUCCESS(f"wrote {written} simulated positions"))
