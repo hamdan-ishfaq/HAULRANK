@@ -5,7 +5,8 @@
 | `/api/health/` | GET | no | Liveness |
 | `/api/auth/register/` | POST | no | Register |
 | `/api/auth/token/` | POST | no | JWT obtain |
-| `/api/auth/token/refresh/` | POST | no | JWT refresh |
+| `/api/auth/token/refresh/` | POST | no | JWT refresh (rotates the refresh token) |
+| `/api/auth/logout/` | POST | no | Blacklist a refresh token |
 | `/api/trucks/` | CRUD | yes | Fleet (+ driver reliability) |
 | `/api/loads/` | CRUD | yes | Load board |
 | `/api/rank/?truck_id=` | POST | yes | Rank loads; `best_single`; optional `best_pair` |
@@ -15,6 +16,8 @@
 | `/api/copilot/` | POST | yes | NL → filters/tools → engine → narrate (`tools_called` when optimize path) |
 | `/api/fleet/optimize/?solver=` | POST | yes | Multi-truck assignment (`mip` default, or `hungarian`) |
 | `/api/analytics/summary/` | GET | yes | Fleet KPIs |
+
+`POST /api/assignments/` returns 409 `{"detail": "This load was just taken", "code": "load_already_taken"}` when another dispatcher's offer won the same load at the same moment. A load that is already taken when the request starts gets 400 instead.
 
 `best_pair.combined_score` = net USD/hour. Returned only when it beats the top single on that same metric.
 

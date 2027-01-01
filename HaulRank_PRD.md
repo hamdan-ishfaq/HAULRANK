@@ -153,7 +153,7 @@ Pure, unit-tested Python — no LLM in this function, on purpose:
 overall =
     0.30 * rate_per_mile_score        # normalized $/mile vs lane baseline
   + 0.25 * deadhead_penalty_inverted  # miles from truck's current location to origin
-  + 0.20 * fuel_efficiency_score      # rate minus EIA regional diesel cost / truck mpg
+  + 0.20 * fuel_efficiency_score      # rate minus EIA diesel cost per mile, with empty miles spread over paid miles
   + 0.15 * hos_feasibility            # HARD FILTER: 0 if pickup+transit exceeds hours_remaining
   + 0.10 * market_preference_score    # +1 preferred market, -1 no-go market, 0 neutral
 ```

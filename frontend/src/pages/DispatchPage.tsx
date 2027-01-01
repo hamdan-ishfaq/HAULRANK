@@ -19,7 +19,7 @@ import { DataGrid } from "@mui/x-data-grid";
 import type { GridColDef } from "@mui/x-data-grid";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { api } from "../api/client";
+import { ApiError, api, logout } from "../api/client";
 import type {
   Assignment,
   RankResponse,
@@ -45,11 +45,24 @@ const COMPLIANCE_CHIP: Record<
   suspended: { label: "suspended", color: "error" },
 };
 
+// Server error text: the DRF "detail" field when the body is JSON, else the raw error.
+function apiMessage(e: unknown): string {
+  if (e instanceof ApiError) {
+    try {
+      const detail = JSON.parse(e.body).detail;
+      if (typeof detail === "string") return detail;
+    } catch {
+      // body is not JSON
+    }
+  }
+  return String(e);
+}
+
 function FactorChips({ row }: { row: RankResult }) {
   const items = [
     { label: "rate", v: row.rate_per_mile_score, color: "success" as const },
     { label: "deadhead", v: 1 - row.deadhead_penalty, color: "warning" as const },
-    { label: "fuel", v: row.fuel_efficiency_score, color: "info" as const },
+    { label: "fuel (net/mi)", v: row.fuel_efficiency_score, color: "info" as const },
     { label: "HOS", v: row.hos_feasibility, color: "secondary" as const },
     { label: "market", v: row.market_preference_score, color: "primary" as const },
   ];
@@ -78,6 +91,8 @@ export default function DispatchPage() {
   const [expanded, setExpanded] = useState<number | null>(null);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [busy, setBusy] = useState(false);
+  const [offeringLoadId, setOfferingLoadId] = useState<number | null>(null);
+  const [advancingId, setAdvancingId] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [copilotMsg, setCopilotMsg] = useState("dry van loads to TX that net at least 2000");
   const [copilotOut, setCopilotOut] = useState("");
@@ -181,17 +196,47 @@ export default function DispatchPage() {
     }
   }
 
+  // Reload the ranked loads and the assignment board after a lost race.
+  async function reloadBoard() {
+    const [assigned, ranked] = await Promise.all([
+      api.assignments(),
+      truckId === "" ? null : api.rank(Number(truckId)),
+    ]);
+    setAssignments(assigned);
+    if (ranked) setRank(ranked);
+  }
+
   async function offer(loadId: number) {
-    if (truckId === "") return;
-    const a = await api.createAssignment(loadId, Number(truckId));
-    setAssignments((prev) => [...prev, a]);
+    if (truckId === "" || offeringLoadId !== null) return;
+    setOfferingLoadId(loadId);
+    setError("");
+    try {
+      const a = await api.createAssignment(loadId, Number(truckId));
+      setAssignments((prev) => [...prev, a]);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 409) {
+        await reloadBoard().catch(() => undefined);
+      }
+      setError(apiMessage(e));
+    } finally {
+      setOfferingLoadId(null);
+    }
   }
 
   async function advance(a: Assignment) {
     const next = NEXT[a.status];
-    if (!next) return;
-    const updated = await api.patchAssignment(a.id, next);
-    setAssignments((prev) => prev.map((x) => (x.id === a.id ? updated : x)));
+    if (!next || advancingId !== null) return;
+    setAdvancingId(a.id);
+    setError("");
+    try {
+      const updated = await api.patchAssignment(a.id, next);
+      setAssignments((prev) => prev.map((x) => (x.id === a.id ? updated : x)));
+    } catch (e) {
+      setError(apiMessage(e));
+      api.assignments().then(setAssignments).catch(() => undefined);
+    } finally {
+      setAdvancingId(null);
+    }
   }
 
   const columns: GridColDef[] = useMemo(
@@ -271,14 +316,19 @@ export default function DispatchPage() {
             >
               Why?
             </Button>
-            <Button size="small" variant="outlined" onClick={() => offer(p.row.load_id)}>
+            <Button
+              size="small"
+              variant="outlined"
+              disabled={offeringLoadId === p.row.load_id}
+              onClick={() => offer(p.row.load_id)}
+            >
               Offer
             </Button>
           </Stack>
         ),
       },
     ],
-    [truckId, rank, explanations],
+    [truckId, rank, explanations, offeringLoadId],
   );
 
   return (
@@ -291,7 +341,7 @@ export default function DispatchPage() {
           <Button
             color="inherit"
             onClick={() => {
-              localStorage.clear();
+              void logout();
               nav("/login");
             }}
           >

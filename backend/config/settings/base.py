@@ -1,3 +1,4 @@
+from datetime import timedelta
 from pathlib import Path
 
 import environ
@@ -26,6 +27,7 @@ INSTALLED_APPS = [
     "corsheaders",
     "rest_framework",
     "rest_framework_simplejwt",
+    "rest_framework_simplejwt.token_blacklist",
     "apps.accounts",
     "apps.fleet",
     "apps.loads",
@@ -136,6 +138,16 @@ REST_FRAMEWORK = {
         "user": "120/min",
         "auth": "10/min",
     },
+}
+
+# Access tokens expire after 5 minutes; the frontend refreshes them with the
+# refresh token. Each refresh returns a new refresh token and blacklists the
+# old one, and logout blacklists the current one.
+SIMPLE_JWT = {
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=5),
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=1),
+    "ROTATE_REFRESH_TOKENS": True,
+    "BLACKLIST_AFTER_ROTATION": True,
 }
 
 CORS_ALLOWED_ORIGINS = env.list(

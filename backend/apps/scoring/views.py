@@ -15,7 +15,7 @@ from apps.fleet.models import Truck
 from apps.fleet.reliability import eligible_for_high_value
 from apps.loads.models import Load
 from apps.rates.models import LaneRateHistory, benchmark
-from apps.scoring.engine import LoadInput, TruckInput, rank_loads
+from apps.scoring.engine import ENGINE_VERSION, LoadInput, TruckInput, rank_loads
 from apps.scoring.models import ScoreBreakdown, ScoreRun
 from apps.weather.service import annotate_weather
 from integrations.eia import get_diesel_usd_per_gal
@@ -33,6 +33,7 @@ def _rank_fingerprint(
 ) -> str:
     """Hash all fields that affect scoring/backhaul so rate edits bust the cache."""
     parts: list[str] = [
+        f"v:{ENGINE_VERSION}",
         f"t:{truck_in.id}:{truck_in.equipment_type}:{truck_in.lat:.5f}:{truck_in.lon:.5f}"
         f":{truck_in.mpg}:{truck_in.hos_hours_remaining}"
         f":{','.join(truck_in.preferred_markets)}:{','.join(truck_in.no_go_markets)}"
