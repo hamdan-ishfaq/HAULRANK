@@ -212,6 +212,8 @@ export type Assignment = {
   truck: number;
   status: "offered" | "accepted" | "dispatched" | "delivered";
   status_history: { status: string; at: string; by?: string }[];
+  /** Set only while the server's MCP connection is on. */
+  tracking_code?: string | null;
 };
 
 export type Load = {

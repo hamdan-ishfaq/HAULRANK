@@ -14,6 +14,7 @@
 | `/api/assignments/` | GET/POST/PATCH | yes | Assignment chain |
 | `/api/assignments/{id}/history/` | GET | yes | Audit trail |
 | `/api/copilot/` | POST | yes | NL → filters/tools → engine → narrate (`tools_called` when optimize path) |
+| `/mcp` | POST | MCP bearer token | `lookup_load_status`; 404 unless configured ([mcp.md](mcp.md)) |
 | `/api/fleet/optimize/?solver=` | POST | yes | Multi-truck assignment (`mip` default, or `hungarian`) |
 | `/api/analytics/summary/` | GET | yes | Fleet KPIs |
 | `/api/tracking/simulate/` | POST | demo account only | `{assignment, progress 0..1}`: one simulated position on a dispatched load |

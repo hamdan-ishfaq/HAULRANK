@@ -1,6 +1,8 @@
 from django.contrib import admin
 from django.http import JsonResponse
-from django.urls import include, path
+from django.urls import include, path, re_path
+
+from apps.customer_status.server import mcp_endpoint
 
 
 def health(_request):
@@ -16,6 +18,7 @@ def health(_request):
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/health/", health),
+    re_path(r"^mcp/?$", mcp_endpoint),
     path("api/auth/", include("apps.accounts.urls")),
     path("api/", include("apps.fleet.urls")),
     path("api/", include("apps.loads.urls")),

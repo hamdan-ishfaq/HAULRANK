@@ -22,6 +22,7 @@ The loads and truck positions in these pictures are made-up demo data.
 4. **Assignments** — `offered → accepted → dispatched → delivered` with audit history.
 5. **Tier 2** — backhaul trip-chain, dispatcher copilot (intent → same engine), weather risk (Open-Meteo).
 6. **Tier 3** — fleet Hungarian + OR-Tools CP-SAT MIP assignment, continuous compliance (Sentinel-echo), rate z-score flags, analytics; copilot tool-calling over rank/optimize.
+7. **Customer status (optional)** — a read-only MCP tool answering "where is my load?", off by default ([docs/mcp.md](docs/mcp.md)).
 
 Load board data is **synthetic** (seeded CSV/JSON), stated openly — no fake live DAT integration.
 
@@ -34,6 +35,38 @@ Load board data is **synthetic** (seeded CSV/JSON), stated openly — no fake li
 | UI | React + Vite, TanStack Query, Leaflet; plain CSS |
 | Local | Docker Compose |
 | LLM (explanations and copilot) | Groq (`openai/gpt-oss-120b`) or OpenRouter |
+
+## Connect to NEXUS
+
+[NEXUS](https://github.com/hamdan-ishfaq/NEXUS) (a support inbox) can ask HaulRank where a load is. Set
+`HAULRANK_MCP_TOKEN` and `HAULRANK_MCP_CARRIER` on the HaulRank API, then in NEXUS:
+
+```bash
+MCP_SERVERS='[{"business_id": "<your business id>", "name": "HaulRank", "url": "https://<your haulrank api>/mcp", "token": "<the same token>", "read": ["lookup_load_status"]}]'
+```
+
+The customer quotes the tracking code shown on the Assignments page. What is returned, what is
+checked and what is not: [docs/mcp.md](docs/mcp.md). It is tested with the official MCP Python
+client, not against a running NEXUS.
+
+## Fleet plan: measured
+
+The fleet plan adds up scores across trucks, so all truck and load pairs are scaled together. On
+seeded, made-up fleets this was compared with scaling each truck on its own (the earlier code):
+
+| 2,000 fleets | nearest pickup first | earlier | now | most dollars possible |
+|---|---|---|---|---|
+| estimated net USD per plan | 3,141 | 3,487 | 3,500 | 3,695 |
+| trucks given a load | 5.50 | 5.60 | 5.64 | 5.62 |
+| empty miles | 437 | 531 | 536 | 521 |
+
+The gain is small: 13 USD per plan (95% interval 6 to 21), 0.4%. Of the 2,000 plans 506 earn more,
+301 earn less (worst 1,113 USD less) and 1,193 earn the same; 88 use one more truck and none
+fewer. A first run of 300 fleets gave a similar 12 USD but an interval that included zero, so the
+2,000 further fleets were run. The plan maximises the weighted score, not dollars, which is why it
+stays below the last column. Dollars here are rate minus diesel only.
+Reproduce with `cd backend && python -m evals.fleet_plan`
+([raw numbers](backend/evals/fleet_plan.json)).
 
 ## Limits
 
@@ -91,7 +124,7 @@ python3 scripts/e2e.py https://haulrank-pdmh.onrender.com https://haulrank.verce
 make e2e-live
 ```
 
-Unit tests: `cd backend && .venv/bin/python -m pytest -q`
+Unit tests: `cd backend && .venv/bin/python -m pip install -r requirements-dev.txt && .venv/bin/python -m pytest -q`
 
 Browser test of the whole flow (needs the PostgreSQL and Redis named in `DATABASE_URL` and `REDIS_URL`; it **reseeds the demo data**):
 
