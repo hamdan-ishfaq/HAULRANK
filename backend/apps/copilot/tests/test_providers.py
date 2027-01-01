@@ -99,3 +99,13 @@ def test_round_trip_uses_the_totals_of_the_trip(demo):
     facts = model.call_args.args[1]
     assert f'"together_empty_miles": {round(trip["empty_miles"])}' in facts and '"loads"' not in facts
     assert f"load {trip['outbound_id']} out and load {trip['return_id']} back" in answer.data["narration"]
+
+
+def test_round_trip_found_by_a_tool_can_be_told_without_the_model(demo):
+    def rank_then_say_nothing(system, user, tools, execute):
+        return "", ["rank_loads"], [{"name": "rank_loads", "result": execute("rank_loads", {"prefer_backhaul": True})}]
+
+    with patch("apps.copilot.service.llm_client.complete_with_tools", side_effect=rank_then_say_nothing):
+        answer = demo("best round trip for the whole fleet")
+    assert answer.status_code == 200
+    assert "Best round trip: load" in answer.data["narration"]

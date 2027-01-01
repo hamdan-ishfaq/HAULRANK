@@ -8,7 +8,7 @@ import re
 from datetime import datetime
 from typing import Any
 
-from apps.backhaul.engine import best_chain_for_top_outbounds
+from apps.backhaul.engine import TripPair, best_chain_for_top_outbounds
 from apps.scoring.engine import LoadInput, TruckInput, rank_loads
 from integrations import llm_client
 
@@ -129,6 +129,20 @@ def _extract_load_ids(text: str) -> set[int]:
             if g:
                 found.add(int(g))
     return found
+
+
+def trip_facts(pair: TripPair | None) -> dict[str, Any] | None:
+    """A round trip with its own totals, for the answer and the model."""
+    if pair is None:
+        return None
+    return {
+        "outbound_id": pair.outbound_id,
+        "return_id": pair.return_id,
+        "combined_score": pair.combined_score,
+        "pays_usd": pair.total_rate_usd,
+        "left_after_fuel_usd": round(pair.combined_score * pair.total_hours, 2),
+        "empty_miles": round(pair.total_deadhead_miles, 1),
+    }
 
 
 def _template_narration(engine_payload: dict[str, Any]) -> str:
@@ -340,18 +354,7 @@ def run_copilot(
             }
             for r in ranked
         ],
-        "best_pair": (
-            {
-                "outbound_id": pair.outbound_id,
-                "return_id": pair.return_id,
-                "combined_score": pair.combined_score,
-                "pays_usd": pair.total_rate_usd,
-                "left_after_fuel_usd": round(pair.combined_score * pair.total_hours, 2),
-                "empty_miles": round(pair.total_deadhead_miles, 1),
-            }
-            if pair
-            else None
-        ),
+        "best_pair": trip_facts(pair),
     }
     # The model sees what it may talk about: the top loads in money, without internal scores.
     facts = {
