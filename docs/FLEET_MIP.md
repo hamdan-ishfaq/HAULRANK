@@ -14,8 +14,12 @@ Binary \(x_{t,l} = 1\) iff truck \(t\) is assigned load \(l\).
 
 ## Objective
 
-Maximize \(\sum_{t,l} U_{t,l}\, x_{t,l}\) where \(U_{t,l}\) is the deterministic
-`rank_loads` overall score for that pair (same scoring stack as `/api/rank/`).
+Maximize \(\sum_{t,l} U_{t,l}\, x_{t,l}\) where \(U_{t,l}\) is the weighted score for that
+pair: the same formula as `/api/rank/`, with the factors scaled over all feasible pairs of the
+fleet so that scores of different trucks can be added (see [scoring-formula.md](scoring-formula.md)).
+
+Loads that are already accepted, dispatched or delivered are left out, except this carrier's own
+committed pairs.
 
 ## Hard constraints (minimum)
 

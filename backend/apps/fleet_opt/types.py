@@ -7,7 +7,7 @@ from typing import Any, Literal
 
 import numpy as np
 
-from apps.scoring.engine import LoadInput, TruckInput, rank_loads
+from apps.scoring.engine import LoadInput, TruckInput, score_fleet
 
 INFEASIBLE = 1e6
 NAN = float("nan")
@@ -42,16 +42,15 @@ def build_utility_matrix(
     loads: list[LoadInput],
     diesel_usd_per_gal: float,
 ) -> np.ndarray:
-    """Return U[t,l] = overall score, or NaN if hard-infeasible."""
-    n_t, n_l = len(trucks), len(loads)
-    U = np.full((n_t, n_l), NAN)
+    """Return U[t,l] = score on the fleet-wide scale, or NaN if hard-infeasible."""
+    U = np.full((len(trucks), len(loads)), NAN)
     if not trucks or not loads:
         return U
+    scores = score_fleet(trucks, loads, diesel_usd_per_gal)
     for i, truck in enumerate(trucks):
-        ranked = {r.load_id: r.overall for r in rank_loads(truck, loads, diesel_usd_per_gal)}
         for j, load in enumerate(loads):
-            if load.id in ranked:
-                U[i, j] = ranked[load.id]
+            if (truck.id, load.id) in scores:
+                U[i, j] = scores[truck.id, load.id]
     return U
 
 

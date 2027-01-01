@@ -36,7 +36,7 @@ class AssignmentViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         return Assignment.objects.filter(
             truck__carrier__owner=self.request.user
-        ).select_related("load", "truck", "truck__driver")
+        ).select_related("load", "truck", "truck__driver", "truck__carrier__owner")
 
     def partial_update(self, request, *args, **kwargs):
         ser = AssignmentStatusSerializer(data=request.data)

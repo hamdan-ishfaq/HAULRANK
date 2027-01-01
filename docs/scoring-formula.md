@@ -11,6 +11,8 @@ overall =
 
 Each continuous factor is min-max normalized 0–1 within the current batch before weighting.
 
+The batch differs by screen. Ranking for one truck scales over that truck's feasible loads. The fleet plan scales once over every feasible (truck, load) pair (`score_fleet`), because it adds scores across trucks; scaled per truck, a truck with a single poor option would score it 1.0. With one truck the two are identical.
+
 **Fuel factor (`fuel_efficiency_score`):** fuel is charged for the empty miles too, and spread over the paid miles:
 
 ```

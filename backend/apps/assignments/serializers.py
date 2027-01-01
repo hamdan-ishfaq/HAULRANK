@@ -1,5 +1,6 @@
 from rest_framework import serializers
 
+from apps.customer_status.lookup import VISIBLE, carrier_username, tracking_code
 from apps.fleet.models import Truck
 from apps.fleet.reliability import eligible_for_high_value
 from apps.scoring.engine import LoadInput, TruckInput, is_feasible
@@ -8,13 +9,25 @@ from .models import ACTIVE_STATUSES, Assignment
 
 
 class AssignmentSerializer(serializers.ModelSerializer):
+    # What the dispatcher gives the customer. Null while the MCP server is off.
+    tracking_code = serializers.SerializerMethodField()
+
     class Meta:
         model = Assignment
-        fields = ("id", "load", "truck", "status", "status_history")
+        fields = ("id", "load", "truck", "status", "status_history", "tracking_code")
         read_only_fields = ("id", "status_history", "status")
         # validate() below says "Load already assigned"; DRF's automatic check of
         # the same constraint would answer first with a message about "unique set".
         validators = []
+
+    def get_tracking_code(self, assignment: Assignment) -> str | None:
+        username = carrier_username()
+        if not username or assignment.status not in VISIBLE:
+            return None
+        carrier = assignment.truck.carrier
+        if carrier.owner.username != username:
+            return None
+        return tracking_code(carrier.id, assignment.load_id)
 
     def validate_truck(self, truck: Truck):
         user = self.context["request"].user

@@ -176,6 +176,10 @@ WEATHER_REFRESH_THREADS = env.bool("WEATHER_REFRESH_THREADS", default=False)
 # The public demo account (seed_demo). Only it may simulate a truck driving.
 DEMO_USERNAME = "demo"
 
+# MCP server for "where is my load?" (docs/mcp.md). Off unless both are set.
+HAULRANK_MCP_TOKEN = env("HAULRANK_MCP_TOKEN", default="")
+HAULRANK_MCP_CARRIER = env("HAULRANK_MCP_CARRIER", default="")
+
 # Scoring defaults
 AVG_SPEED_MPH = 55.0
 FALLBACK_DIESEL_USD_PER_GAL = 3.80

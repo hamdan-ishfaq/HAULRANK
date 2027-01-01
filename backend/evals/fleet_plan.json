@@ -1,0 +1,156 @@
+{
+ "first_run": {
+  "scenarios": 300,
+  "first_seed": 0,
+  "sizes": [
+   [
+    5,
+    30
+   ],
+   [
+    10,
+    60
+   ],
+   [
+    20,
+    80
+   ]
+  ],
+  "diesel_usd_per_gal": 3.8,
+  "plans_that_changed": 116,
+  "mean_per_scenario": {
+   "nearest_first": {
+    "net_usd": 3093.7,
+    "trucks_used": 5.43,
+    "empty_miles": 415.81,
+    "net_per_hour": 73.29
+   },
+   "old": {
+    "net_usd": 3431.89,
+    "trucks_used": 5.55,
+    "empty_miles": 520.69,
+    "net_per_hour": 76.37
+   },
+   "new": {
+    "net_usd": 3443.48,
+    "trucks_used": 5.59,
+    "empty_miles": 526.62,
+    "net_per_hour": 76.66
+   },
+   "best_possible_net": {
+    "net_usd": 3631.53,
+    "trucks_used": 5.57,
+    "empty_miles": 517.96,
+    "net_per_hour": 76.12
+   }
+  },
+  "new_against_old": {
+   "net_usd": {
+    "new_better": 74,
+    "new_worse": 42,
+    "same": 184
+   },
+   "trucks_used": {
+    "new_better": 12,
+    "new_worse": 0,
+    "same": 288
+   },
+   "empty_miles": {
+    "new_better": 64,
+    "new_worse": 52,
+    "same": 184
+   },
+   "net_per_hour": {
+    "new_better": 67,
+    "new_worse": 49,
+    "same": 184
+   }
+  },
+  "net_usd_gain_per_plan": {
+   "mean": 11.59,
+   "ci95": [
+    -6.54,
+    29.72
+   ],
+   "worst": -508.37,
+   "best": 973.17
+  }
+ },
+ "confirmation": {
+  "scenarios": 2000,
+  "first_seed": 300,
+  "sizes": [
+   [
+    5,
+    30
+   ],
+   [
+    10,
+    60
+   ],
+   [
+    20,
+    80
+   ]
+  ],
+  "diesel_usd_per_gal": 3.8,
+  "plans_that_changed": 807,
+  "mean_per_scenario": {
+   "nearest_first": {
+    "net_usd": 3141.14,
+    "trucks_used": 5.5,
+    "empty_miles": 436.72,
+    "net_per_hour": 72.98
+   },
+   "old": {
+    "net_usd": 3487.21,
+    "trucks_used": 5.6,
+    "empty_miles": 531.11,
+    "net_per_hour": 76.43
+   },
+   "new": {
+    "net_usd": 3500.48,
+    "trucks_used": 5.64,
+    "empty_miles": 535.71,
+    "net_per_hour": 76.47
+   },
+   "best_possible_net": {
+    "net_usd": 3695.08,
+    "trucks_used": 5.62,
+    "empty_miles": 520.97,
+    "net_per_hour": 76.53
+   }
+  },
+  "new_against_old": {
+   "net_usd": {
+    "new_better": 506,
+    "new_worse": 301,
+    "same": 1193
+   },
+   "trucks_used": {
+    "new_better": 88,
+    "new_worse": 0,
+    "same": 1912
+   },
+   "empty_miles": {
+    "new_better": 437,
+    "new_worse": 370,
+    "same": 1193
+   },
+   "net_per_hour": {
+    "new_better": 439,
+    "new_worse": 368,
+    "same": 1193
+   }
+  },
+  "net_usd_gain_per_plan": {
+   "mean": 13.27,
+   "ci95": [
+    5.95,
+    20.59
+   ],
+   "worst": -1113.15,
+   "best": 1028.95
+  }
+ }
+}

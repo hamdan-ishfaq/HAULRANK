@@ -1,0 +1,3 @@
+-r requirements.txt
+# Only for tests: the official MCP client checks the hand-written server.
+mcp>=1.30,<2

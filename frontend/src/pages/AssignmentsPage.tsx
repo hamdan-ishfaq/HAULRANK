@@ -83,6 +83,13 @@ export default function AssignmentsPage() {
                             {route(load)} · {money(load.rate_usd)}
                           </p>
                         )}
+                        {a.tracking_code && (
+                          <p>
+                            <small>
+                              Customer tracking code: <code>{a.tracking_code}</code>
+                            </small>
+                          </p>
+                        )}
                         <span className="steps" role="img" aria-label={`Step ${step + 1} of 4`}>
                           {COLUMNS.map(([key], i) => (
                             <i key={key} className={i <= step ? "done" : undefined} />
