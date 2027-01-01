@@ -4,8 +4,8 @@ from rest_framework.views import APIView
 from apps.fleet.models import Truck
 from apps.fleet_opt.engine import run_optimize
 from apps.fleet_opt.locks import locked_pairs_for_carrier
-from apps.loads.models import Load
-from apps.scoring.engine import LoadInput, TruckInput
+from apps.scoring.candidates import fleet_candidates
+from apps.scoring.engine import TruckInput
 from integrations.eia import get_diesel_usd_per_gal
 
 
@@ -38,23 +38,9 @@ class FleetOptimizeView(APIView):
                     no_go_markets=list(d.no_go_markets or []),
                 )
             )
-        loads = [
-            LoadInput(
-                id=l.id,
-                origin_lat=l.origin_lat,
-                origin_lon=l.origin_lon,
-                dest_lat=l.dest_lat,
-                dest_lon=l.dest_lon,
-                dest_market=l.dest_market,
-                miles=l.miles,
-                rate_usd=l.rate_usd,
-                equipment_type=l.equipment_type,
-                est_transit_hours=l.est_transit_hours,
-            )
-            for l in Load.objects.all().order_by("id")
-        ]
-        diesel = get_diesel_usd_per_gal()
         locked = locked_pairs_for_carrier(request.user)
+        loads = fleet_candidates(trucks_in, [load_id for _, load_id in locked])
+        diesel = get_diesel_usd_per_gal()
         result = run_optimize(
             trucks_in,
             loads,

@@ -109,40 +109,52 @@ def is_feasible(
     return deadhead_hours + load.est_transit_hours <= truck.hos_hours_remaining
 
 
-def rank_loads(
+@dataclass(frozen=True)
+class _Measure:
+    """Raw numbers for one feasible (truck, load) pair, before scaling."""
+
+    load_id: int
+    rpm: float
+    deadhead: float
+    net_per_mi: float
+    market: float
+
+
+def _measure(
     truck: TruckInput,
     loads: list[LoadInput],
     diesel_usd_per_gal: float,
-    avg_speed_mph: float = AVG_SPEED_MPH,
-) -> list[ScoreResult]:
-    """Rank feasible, equipment-matching loads. HOS-infeasible loads are excluded."""
-    candidates: list[tuple[LoadInput, float, float, float, float]] = []
-    # tuple: load, rpm, deadhead_mi, net_after_fuel_per_mi, market_raw
-
+    avg_speed_mph: float,
+) -> list[_Measure]:
+    """HOS-infeasible and wrong-equipment loads are left out."""
+    fuel_cost_per_mi = diesel_usd_per_gal / truck.mpg if truck.mpg > 0 else 0.0
+    out = []
     for load in loads:
         if not is_feasible(truck, load, avg_speed_mph):
             continue
         deadhead = haversine_miles(truck.lat, truck.lon, load.origin_lat, load.origin_lon)
         rpm = load.rate_usd / load.miles
-        fuel_cost_per_mi = diesel_usd_per_gal / truck.mpg if truck.mpg > 0 else 0.0
         net_per_mi = net_per_paid_mile(rpm, fuel_cost_per_mi, deadhead, load.miles)
-        market = _market_raw(load, truck)
-        candidates.append((load, rpm, deadhead, net_per_mi, market))
+        out.append(_Measure(load.id, rpm, deadhead, net_per_mi, _market_raw(load, truck)))
+    return out
 
+
+def _score(candidates: list[_Measure]) -> list[ScoreResult]:
+    """Scale each factor to 0..1 across the given pairs and weigh them. Keeps input order."""
     if not candidates:
         return []
 
-    rpm_n = _minmax([c[1] for c in candidates])
+    rpm_n = _minmax([c.rpm for c in candidates])
     # less deadhead is better → invert after normalize
-    dh_n = _minmax([c[2] for c in candidates])
+    dh_n = _minmax([c.deadhead for c in candidates])
     dh_inv = [1.0 - x for x in dh_n]
-    fuel_n = _minmax([c[3] for c in candidates])
-    market_n = _minmax([c[4] for c in candidates])
+    fuel_n = _minmax([c.net_per_mi for c in candidates])
+    market_n = _minmax([c.market for c in candidates])
     # HOS already filtered; surviving loads get 1.0
     hos = 1.0
 
     results: list[ScoreResult] = []
-    for i, (load, rpm, deadhead, _net, _m) in enumerate(candidates):
+    for i, c in enumerate(candidates):
         overall = (
             WEIGHTS["rate"] * rpm_n[i]
             + WEIGHTS["deadhead"] * dh_inv[i]
@@ -152,17 +164,46 @@ def rank_loads(
         )
         results.append(
             ScoreResult(
-                load_id=load.id,
+                load_id=c.load_id,
                 rate_per_mile_score=rpm_n[i],
                 deadhead_penalty=dh_n[i],
                 fuel_efficiency_score=fuel_n[i],
                 hos_feasibility=hos,
                 market_preference_score=market_n[i],
                 overall=overall,
-                deadhead_miles=deadhead,
-                rate_per_mile=rpm,
+                deadhead_miles=c.deadhead,
+                rate_per_mile=c.rpm,
             )
         )
+    return results
 
+
+def rank_loads(
+    truck: TruckInput,
+    loads: list[LoadInput],
+    diesel_usd_per_gal: float,
+    avg_speed_mph: float = AVG_SPEED_MPH,
+) -> list[ScoreResult]:
+    """Rank feasible, equipment-matching loads for one truck, best first."""
+    results = _score(_measure(truck, loads, diesel_usd_per_gal, avg_speed_mph))
     results.sort(key=lambda r: (-r.overall, r.load_id))
     return results
+
+
+def score_fleet(
+    trucks: list[TruckInput],
+    loads: list[LoadInput],
+    diesel_usd_per_gal: float,
+    avg_speed_mph: float = AVG_SPEED_MPH,
+) -> dict[tuple[int, int], float]:
+    """Score every feasible (truck_id, load_id) pair on one shared scale.
+
+    rank_loads scales within one truck's choices, so its scores answer "which
+    load is best for this truck" and cannot be added up across trucks. The fleet
+    plan adds them, so it needs the scale taken over all pairs at once.
+    """
+    pairs = [
+        (t.id, m) for t in trucks for m in _measure(t, loads, diesel_usd_per_gal, avg_speed_mph)
+    ]
+    scored = _score([m for _, m in pairs])
+    return {(truck_id, r.load_id): r.overall for (truck_id, _), r in zip(pairs, scored)}

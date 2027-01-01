@@ -69,6 +69,15 @@ def truck_candidates(truck: TruckInput) -> list[LoadInput]:
     return [to_load_input(l) for l in truck_candidates_qs(truck).order_by("id")]
 
 
+def fleet_candidates(trucks: list[TruckInput], keep_ids: list[int]) -> list[LoadInput]:
+    """Loads a fleet plan may use: open ones some truck could reach, plus keep_ids
+    (this carrier's own committed loads, which the solver holds in place)."""
+    ids = set(keep_ids)
+    for truck in trucks:
+        ids.update(truck_candidates_qs(truck).values_list("id", flat=True))
+    return [to_load_input(l) for l in Load.objects.filter(pk__in=ids).order_by("id")]
+
+
 def return_candidates(outbounds: list[LoadInput], equipment_type: str) -> list[LoadInput]:
     """Open return loads starting within the backhaul radius of any outbound drop-off."""
     if not outbounds:
