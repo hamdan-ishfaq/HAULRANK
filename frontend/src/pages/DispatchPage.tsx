@@ -17,7 +17,7 @@ import {
 } from "@mui/material";
 import { DataGrid } from "@mui/x-data-grid";
 import type { GridColDef } from "@mui/x-data-grid";
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ApiError, api, logout } from "../api/client";
 import type {
@@ -27,6 +27,8 @@ import type {
   Truck,
 } from "../api/client";
 import AssignmentBoard from "../components/AssignmentBoard";
+
+const TrackingPanel = lazy(() => import("../tracking/TrackingPanel"));
 
 const NEXT: Record<string, string | null> = {
   offered: "accepted",
@@ -569,6 +571,12 @@ export default function DispatchPage() {
           Assignments
         </Typography>
         <AssignmentBoard items={assignments} onAdvance={advance} />
+
+        <Box mt={3}>
+          <Suspense fallback={<LinearProgress />}>
+            <TrackingPanel />
+          </Suspense>
+        </Box>
       </Box>
     </Box>
   );
