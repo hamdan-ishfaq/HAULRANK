@@ -206,6 +206,27 @@ export type Assignment = {
   status_history: { status: string; at: string; by?: string }[];
 };
 
+export type TrackedTruck = {
+  truck: number;
+  position: {
+    latitude: number;
+    longitude: number;
+    recorded_at: string;
+    received_at: string;
+    simulated: boolean;
+    age_seconds: number;
+  } | null;
+  assignment: {
+    id: number;
+    status: "accepted" | "dispatched";
+    dest_lat: number;
+    dest_lon: number;
+    distance_to_dest_mi: number | null;
+    eta: string | null;
+    suggest_delivered: boolean;
+  } | null;
+};
+
 export const api = {
   trucks: () => req<Truck[]>("/api/trucks/"),
   rank: (truckId: number) =>
@@ -234,6 +255,7 @@ export const api = {
       body: JSON.stringify({ truck_id: truckId, message }),
     }),
   assignments: () => req<Assignment[]>("/api/assignments/"),
+  trackedTrucks: () => req<{ trucks: TrackedTruck[] }>("/api/tracking/trucks/"),
   createAssignment: (load: number, truck: number) =>
     req<Assignment>("/api/assignments/", {
       method: "POST",

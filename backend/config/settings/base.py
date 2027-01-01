@@ -41,6 +41,7 @@ INSTALLED_APPS = [
     "apps.rates",
     "apps.analytics",
     "apps.compliance",
+    "apps.tracking",
     "seed",
 ]
 
@@ -176,5 +177,11 @@ CELERY_BEAT_SCHEDULE = {
     "poll-compliance-every-15m": {
         "task": "apps.compliance.tasks.poll_compliance",
         "schedule": 900.0,  # seconds; crontab needs celery.schedules if preferred
+    },
+    # Truck positions are personal data: keep 30 days. Delete the beat entry
+    # to stop it; the command `python manage.py prune_positions` does the same.
+    "prune-truck-positions-daily": {
+        "task": "apps.tracking.tasks.prune_positions",
+        "schedule": 86400.0,
     },
 }
