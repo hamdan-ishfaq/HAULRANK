@@ -279,7 +279,7 @@ export const api = {
   copilot: (truckId: number, message: string) =>
     req<{
       filters: Record<string, unknown>;
-      results: { load_id: number; overall: number; rate_per_mile: number }[];
+      results: { load_id: number; overall: number; rate_per_mile: number; pays_usd?: number; left_after_fuel_usd?: number }[];
       best_pair: { outbound_id: number; return_id: number; combined_score: number } | null;
       narration: string;
     }>("/api/copilot/", {

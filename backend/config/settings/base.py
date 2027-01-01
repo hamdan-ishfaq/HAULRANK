@@ -138,6 +138,8 @@ REST_FRAMEWORK = {
         "anon": "60/min",
         "user": "120/min",
         "auth": "10/min",
+        # per address: visitors share the demo account and the free model quota
+        "copilot": "10/min",
     },
 }
 
@@ -158,9 +160,11 @@ CORS_ALLOWED_ORIGINS = env.list(
 CORS_EXPOSE_HEADERS = ["X-Request-ID"]
 
 EIA_API_KEY = env("EIA_API_KEY", default="")
-OPENROUTER_API_KEY = env("OPENROUTER_API_KEY", default="") or env("GROQ_API_KEY", default="")
+# Language model for explanations and the copilot. Groq is used when its key is set, else OpenRouter.
+GROQ_API_KEY = env("GROQ_API_KEY", default="")
+GROQ_MODEL = env("GROQ_MODEL", default="openai/gpt-oss-120b")
+OPENROUTER_API_KEY = env("OPENROUTER_API_KEY", default="")
 OPENROUTER_MODEL = env("OPENROUTER_MODEL", default="openai/gpt-4o-mini")
-GROQ_API_KEY = OPENROUTER_API_KEY  # legacy alias for older env files
 OPENWEATHER_API_KEY = env("OPENWEATHER_API_KEY", default="")
 WEATHER_DEMO = env.bool("WEATHER_DEMO", default=False)
 # Weather is never fetched inside a ranking request. Set to 1 only when a Celery

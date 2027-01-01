@@ -5,7 +5,7 @@ No credit card on this path. Render free web services sleep after ~15 minutes id
 ## Prerequisites
 
 - Code on `main` at GitHub (`hamdan-ishfaq/HAULRANK`)
-- OpenRouter API key
+- Groq API key (free plan)
 - Secret: `python3 -c "import secrets; print(secrets.token_urlsafe(50))"`
 
 ## Services
@@ -27,12 +27,12 @@ DJANGO_ALLOWED_HOSTS=<your-service>.onrender.com
 DATABASE_URL=<Neon pooled URL>
 REDIS_URL=<Upstash rediss:// URL>
 CORS_ALLOWED_ORIGINS=https://<your-app>.vercel.app
-OPENROUTER_API_KEY=<key>
+GROQ_API_KEY=<key>
 # Optional: GUNICORN_THREADS=4 (threads per worker), WEB_CONCURRENCY=2 (workers).
 # Peak DB connections = WEB_CONCURRENCY * GUNICORN_THREADS; keep it under your Postgres limit.
 # Set WEATHER_REFRESH_ASYNC=1 only when a Celery worker runs. Without one (free Render), the API
 # refreshes weather in background threads; WEATHER_REFRESH_THREADS=0 turns that off.
-OPENROUTER_MODEL=openai/gpt-4o-mini
+GROQ_MODEL=openai/gpt-oss-120b
 WEATHER_DEMO=0
 ```
 

@@ -5,7 +5,7 @@ React (Vite, TanStack Query) → Django/DRF → Postgres
                       ↓
                Scoring engine (pure Python)
                       ↓
-     Redis cache | OpenRouter explain/copilot | EIA diesel | Open-Meteo weather
+     Redis cache | Groq or OpenRouter explain/copilot | EIA diesel | Open-Meteo weather
 ```
 
 Tier 2: backhaul (same engine + `$/hr` net pair), copilot (parse → engine → narrate), weather risk.

@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { api, ApiError } from "../api/client";
 import { queryClient } from "../api/queries";
-import { perMile, words } from "../lib/format";
+import { money, perMile, words } from "../lib/format";
 import { plain } from "../lib/plain";
 import { useSelectedTruck } from "../lib/selection";
 import { Button } from "../ui/Button";
@@ -14,9 +14,9 @@ import { Table } from "../ui/Table";
 import { TruckSelect } from "../ui/TruckSelect";
 
 const EXAMPLES = [
-  "dry van loads to TX that net at least 2000",
-  "what gets me to Texas and nets $2000?",
-  "optimize the whole fleet",
+  "dry van loads to Texas that pay at least $500",
+  "best round trip from here",
+  "plan the whole fleet",
 ];
 
 type Answer = Awaited<ReturnType<typeof api.copilot>>;
@@ -32,6 +32,7 @@ export default function CopilotPage() {
     onMutate: () => queryClient.removeQueries({ queryKey: ["copilot"] }),
   });
   const noModel = ask.error instanceof ApiError && ask.error.status === 503;
+  const busy = noModel && ask.error!.message.includes("busy");
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -70,8 +71,13 @@ export default function CopilotPage() {
       {ask.isPending && <Skeleton label="Asking the copilot" />}
       {noModel && (
         <div className="state" role="alert">
-          <strong>The copilot is not available right now</strong>
-          <p>It needs a language model to read your question, and this server has none set up or cannot reach it. Ranking on the Loads page works without it.</p>
+          <strong>{busy ? "The copilot is busy" : "The copilot is not available right now"}</strong>
+          <p>
+            {busy
+              ? "It uses a free language model with a limit per minute. Try again in a minute."
+              : "It needs a language model to read your question, and this server has none set up or cannot reach it."}{" "}
+            Ranking on the Loads page works without it.
+          </p>
           <Button onClick={() => ask.mutate(ask.variables!)}>Retry</Button>
         </div>
       )}
@@ -81,7 +87,7 @@ export default function CopilotPage() {
           <p className="prose">{plain(answer.narration)}</p>
           <p className="muted">
             {filters.length
-              ? `Filters used: ${filters.map(([k, v]) => `${words(k)} ${words(String(v))}`).join(", ")}. `
+              ? `Filters used: ${filters.map(([k, v]) => `${k === "min_net" ? "minimum pay" : words(k)} ${words(String(v))}`).join(", ")}. `
               : "No filters used. "}
             {answer.results.length} {answer.results.length === 1 ? "load" : "loads"} found.
           </p>
@@ -92,6 +98,12 @@ export default function CopilotPage() {
               rowKey={(r) => r.load_id}
               columns={[
                 { header: "Load", main: true, cell: (r) => <strong>Load #{r.load_id}</strong> },
+                { header: "Pays", numeric: true, cell: (r) => (r.pays_usd == null ? "Not given" : money(r.pays_usd)) },
+                {
+                  header: "Left after fuel",
+                  numeric: true,
+                  cell: (r) => (r.left_after_fuel_usd == null ? "Not given" : money(r.left_after_fuel_usd)),
+                },
                 { header: "Score", numeric: true, cell: (r) => (r.overall * 100).toFixed(1) },
                 { header: "Pay per mile", numeric: true, cell: (r) => (r.rate_per_mile ? perMile(r.rate_per_mile) : "Not given") },
               ]}

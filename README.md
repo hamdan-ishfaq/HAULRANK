@@ -18,7 +18,7 @@ The loads and truck positions in these pictures are made-up demo data.
 
 1. **Deterministic score** — rate/mi, deadhead, fuel (EIA), HOS feasibility, market fit (pure Python, unit-tested).
 2. **Rank API** — ranked loads + factor breakdown, Redis-cached.
-3. **Grounded explanations** — an LLM via OpenRouter narrates stored breakdowns for top 3 only (never invents the score).
+3. **Grounded explanations** — an LLM narrates stored breakdowns for top 3 only (never invents the score).
 4. **Assignments** — `offered → accepted → dispatched → delivered` with audit history.
 5. **Tier 2** — backhaul trip-chain, dispatcher copilot (intent → same engine), weather risk (Open-Meteo).
 6. **Tier 3** — fleet Hungarian + OR-Tools CP-SAT MIP assignment, continuous compliance (Sentinel-echo), rate z-score flags, analytics; copilot tool-calling over rank/optimize.
@@ -33,13 +33,13 @@ Load board data is **synthetic** (seeded CSV/JSON), stated openly — no fake li
 | DB / cache | Postgres + Redis |
 | UI | React + Vite, TanStack Query, Leaflet; plain CSS |
 | Local | Docker Compose |
-| LLM (explanations and copilot) | OpenRouter, default `openai/gpt-4o-mini` |
+| LLM (explanations and copilot) | Groq (`openai/gpt-oss-120b`) or OpenRouter |
 
 ## Limits
 
 - Load data is synthetic (seeded CSV/JSON); there is no live load-board integration.
 - Portfolio project: no real carriers or users yet.
-- The score is computed in plain Python, so ranking does not depend on the LLM. Explanations and the copilot need an OpenRouter key.
+- The score is computed in plain Python, so ranking does not depend on the LLM. Explanations and the copilot need a Groq or OpenRouter key.
 
 ## Repo layout
 
