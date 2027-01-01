@@ -28,6 +28,9 @@ DATABASE_URL=<Neon pooled URL>
 REDIS_URL=<Upstash rediss:// URL>
 CORS_ALLOWED_ORIGINS=https://<your-app>.vercel.app
 OPENROUTER_API_KEY=<key>
+# Optional: GUNICORN_THREADS=4 (threads per worker), WEB_CONCURRENCY=2 (workers).
+# Peak DB connections = WEB_CONCURRENCY * GUNICORN_THREADS; keep it under your Postgres limit.
+# Set WEATHER_REFRESH_ASYNC=1 only when a Celery worker runs (free Render has none).
 OPENROUTER_MODEL=openai/gpt-4o-mini
 WEATHER_DEMO=0
 ```
@@ -35,7 +38,7 @@ WEATHER_DEMO=0
 ## Render start command
 
 ```sh
-sh -c "python manage.py migrate --noinput && python manage.py seed_demo && gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --timeout 60 --workers 2"
+sh -c "python manage.py migrate --noinput && python manage.py seed_demo && gunicorn -c gunicorn.conf.py config.wsgi:application --bind 0.0.0.0:$PORT"
 ```
 
 ## Vercel

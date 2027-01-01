@@ -175,6 +175,7 @@ export type RankResult = {
   deadhead_miles: number;
   rate_per_mile: number;
   weather_risk?: boolean;
+  weather_status?: string;
   weather_reason?: string;
   overall_adjusted?: number;
   rate_benchmark?: { z_score: number; flag: string; lane_avg: number };
@@ -187,6 +188,9 @@ export type RankResponse = {
   diesel_usd_per_gal: number;
   compliance_state?: string;
   results: RankResult[];
+  total?: number;
+  offset?: number;
+  next_offset?: number | null;
   best_single: RankResult | null;
   best_pair: {
     outbound_id: number;
@@ -208,8 +212,8 @@ export type Assignment = {
 
 export const api = {
   trucks: () => req<Truck[]>("/api/trucks/"),
-  rank: (truckId: number) =>
-    req<RankResponse>(`/api/rank/?truck_id=${truckId}`, { method: "POST" }),
+  rank: (truckId: number, offset = 0) =>
+    req<RankResponse>(`/api/rank/?truck_id=${truckId}&offset=${offset}`, { method: "POST" }),
   explain: (scoreRunId: number, loadId?: number) =>
     req<{
       score_run_id: number;
