@@ -184,6 +184,7 @@ def test_grounding_replaces_invented_load_ids():
         "Load #9999 pays $50000 and beats everything. Also load 7 is fine.",
         {7},
         payload,
+        payload,
     )
     assert "9999" not in narr
     assert "7" in narr
