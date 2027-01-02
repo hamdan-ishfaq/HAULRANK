@@ -11,6 +11,7 @@ from typing import Any
 from apps.backhaul.engine import TripPair, best_chain_for_top_outbounds
 from apps.scoring.engine import LoadInput, TruckInput, rank_loads
 from integrations import llm_client
+from integrations.figures import unknown_figures
 
 logger = logging.getLogger("haulrank.copilot")
 
@@ -169,9 +170,15 @@ def _template_narration(engine_payload: dict[str, Any]) -> str:
     return text
 
 
-def ground_narration(narration: str, allowed: set[int], engine_payload: dict[str, Any]) -> str:
-    claimed = _extract_load_ids(narration)
-    if claimed - allowed:
+def ground_narration(
+    narration: str, allowed: set[int], engine_payload: dict[str, Any], facts: Any
+) -> str:
+    """Keep the model's text only if its loads, dollars and miles are ones it was given."""
+    invented = _extract_load_ids(narration) - allowed
+    # Without loads the model may suggest a lower minimum pay, which is not a fact.
+    figures = unknown_figures(narration, facts) if allowed else []
+    if invented or figures:
+        logger.warning("copilot narration replaced: loads %s, figures %s", sorted(invented), figures)
         return _template_narration(engine_payload)
     return narration
 
@@ -275,7 +282,7 @@ def run_copilot_tools(
     allowed = _allowed_from_tool_results(tool_results)
     if not narration:
         narration = _template_narration(engine_payload)
-    narration = ground_narration(narration, allowed, engine_payload)
+    narration = ground_narration(narration, allowed, engine_payload, tool_results)
     return {
         "filters": filters,
         "results": results,
@@ -386,11 +393,14 @@ def run_copilot(
     except Exception:
         # The ranking is done and does not need the model, so show it in our own words.
         logger.warning("copilot narration failed, using the template", exc_info=True)
-        raw_narration = _template_narration(engine_payload)
+        raw_narration = None
     allowed = {r.load_id for r in ranked}
     if pair:
         allowed.update({pair.outbound_id, pair.return_id})
-    narration = ground_narration(raw_narration, allowed, engine_payload)
+    if raw_narration is None:
+        narration = _template_narration(engine_payload)
+    else:
+        narration = ground_narration(raw_narration, allowed, engine_payload, facts)
     return {
         "filters": filters,
         "results": engine_payload["results"],

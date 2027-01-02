@@ -127,3 +127,23 @@ def test_explain_llm_failure_uses_grounded_fallback(api, ranked):
     text = res.data["explanations"][0]["explanation_text"]
     assert "overall" in text.lower() or "Rank #" in text
     assert str(res.data["explanations"][0]["overall"]) in text or "0." in text
+
+
+def _explain(api, run, **model):
+    token = api.post("/api/auth/token/", {"username": "explainer", "password": "test-pass-123"}, format="json")
+    api.credentials(HTTP_AUTHORIZATION=f"Bearer {token.data['access']}")
+    with patch("apps.explain.service.llm_client.complete", **model):
+        return api.post(f"/api/rank/{run.id}/explain/").data["explanations"][0]["explanation_text"]
+
+
+@pytest.mark.django_db
+def test_explain_replaces_a_wrong_amount(api, ranked):
+    _, run = ranked
+    assert "pays $700 for 200 miles" in _explain(api, run, return_value="This load pays $900 for 200 miles.")
+
+
+@pytest.mark.django_db
+def test_explain_asks_the_model_again_after_an_outage(api, ranked):
+    _, run = ranked
+    assert "Rank #1" in _explain(api, run, side_effect=RuntimeError("down"))
+    assert _explain(api, run, return_value="It pays $700.") == "It pays $700."

@@ -8,6 +8,7 @@ import logging
 from apps.scoring.engine import AVG_SPEED_MPH
 from apps.scoring.models import ScoreBreakdown, ScoreRun
 from integrations import llm_client
+from integrations.figures import unknown_figures
 
 logger = logging.getLogger("haulrank.explain")
 
@@ -60,6 +61,12 @@ def explain_top_n(score_run: ScoreRun, n: int = 3, load_id: int | None = None) -
             text = llm_client.complete(SYSTEM, json.dumps(payload))
         except Exception as exc:  # noqa: BLE001 — never stall dispatch UI on LLM
             logger.warning("explain LLM fallback load=%s: %s", row.load_id, exc)
+            # Shown now but not stored, so the next request asks the model again.
+            row.explanation_text = grounded_fallback(payload)
+            continue
+        left = payload["rate_usd"] - payload["fuel_cost_usd"]
+        if figures := unknown_figures(text, [payload, left]):
+            logger.warning("explain text replaced load=%s: figures %s", row.load_id, figures)
             text = grounded_fallback(payload)
         row.explanation_text = text
         row.save(update_fields=["explanation_text"])
